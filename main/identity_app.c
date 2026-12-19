@@ -1,0 +1,275 @@
+// main/identity_app.c — AI Passport first play: identity card + offline consensus.
+//
+// Three screens (no demo menu):
+//   IDENTITY  - Layer 0 profile: short ID, name, value/interest tags
+//   MY TAGS   - 16 value tags, UP/DOWN moves cursor, OK toggles
+//   CONSENSUS - simulated NFC tap -> local consensus score and visible layer
+//
+// NFC hardware is NOT driven yet. OK on IDENTITY/CONSENSUS advances through a
+// small mock peer registry so the algorithm and UI can be validated on hardware
+// before the NTAG213 read/write path exists. Search MOCK-NFC for the swap point.
+#include "identity_app.h"
+
+#include "consensus.h"
+#include "bsp_display.h"
+#include "bsp_button.h"
+#include "ui_pixel.h"
+#include "lvgl.h"
+#include "esp_log.h"
+
+#include <stdio.h>
+#include <string.h>
+
+static const char *TAG = "identity_app";
+
+typedef enum {
+    PAGE_IDENTITY = 0,
+    PAGE_TAGS,
+    PAGE_RESULT,
+    PAGE_COUNT,
+} app_page_t;
+
+typedef struct {
+    const char *short_id;
+    const char *label;
+    consensus_profile_t profile;
+} mock_peer_t;
+
+static lv_obj_t *s_screen[PAGE_COUNT];
+static lv_obj_t *s_label[PAGE_COUNT];
+static app_page_t s_page = PAGE_IDENTITY;
+
+static consensus_profile_t s_self;
+static consensus_result_t s_result;
+static mock_peer_t s_peers[3];
+static uint8_t s_peer_index;
+static uint8_t s_tag_cursor;
+static bool s_tap_done;
+
+static void log_event(const char *event_type) {
+    ESP_LOGI(TAG, "EVENT {\"event_type\":\"%s\",\"badge_id\":\"defc\"}", event_type);
+}
+
+// ---------------------------------------------------------------------------
+// Mock peer registry — MOCK-NFC: replace with real NTAG213 NDEF decode later.
+// ---------------------------------------------------------------------------
+static void add_value(consensus_profile_t *p, uint8_t a, uint8_t b, uint8_t c) {
+    consensus_profile_set_value(p, a);
+    if (b != 0xFFu) consensus_profile_set_value(p, b);
+    if (c != 0xFFu) consensus_profile_set_value(p, c);
+}
+
+static void add_interest(consensus_profile_t *p, uint8_t a, uint8_t b, uint8_t c) {
+    consensus_profile_set_interest(p, a);
+    if (b != 0xFFu) consensus_profile_set_interest(p, b);
+    if (c != 0xFFu) consensus_profile_set_interest(p, c);
+}
+
+static void init_profiles(void) {
+    consensus_profile_init(&s_self);
+    add_value(&s_self, 0u, 2u, 3u);        // OPEN, BUILD, LEARN
+    add_interest(&s_self, 0u, 1u, 0xFFu);  // AI, CODE
+
+    for (size_t i = 0; i < 3; i++) {
+        consensus_profile_init(&s_peers[i].profile);
+    }
+
+    s_peers[0].short_id = "a1b2";
+    s_peers[0].label = "PEER A1B2";
+    add_value(&s_peers[0].profile, 0u, 2u, 3u);
+    add_interest(&s_peers[0].profile, 0u, 1u, 0xFFu);
+
+    s_peers[1].short_id = "c3d4";
+    s_peers[1].label = "PEER C3D4";
+    add_value(&s_peers[1].profile, 6u, 9u, 12u);
+    add_interest(&s_peers[1].profile, 3u, 10u, 4u);
+
+    s_peers[2].short_id = "e5f6";
+    s_peers[2].label = "PEER E5F6";
+    add_value(&s_peers[2].profile, 0u, 10u, 15u);
+    add_interest(&s_peers[2].profile, 0u, 2u, 5u);
+
+    s_peer_index = 0;
+    s_tag_cursor = 0;
+    s_tap_done = false;
+}
+
+static void run_tap(void) {
+    const mock_peer_t *peer = &s_peers[s_peer_index];
+    // Mock social context: first peer already knows the owner; others are strangers.
+    const bool mutual = (s_peer_index == 0u);
+    const bool explicit = false;
+    s_result = consensus_calculate(&s_self, &peer->profile, mutual, explicit);
+    s_tap_done = true;
+    log_event("passport.nfc.tapped");
+    log_event("passport.identity.exchanged");
+}
+
+// ---------------------------------------------------------------------------
+// Screen builders
+// ---------------------------------------------------------------------------
+static lv_obj_t *make_screen(app_page_t page, const char *title) {
+    s_screen[page] = ui_pixel_screen_create(title);
+    lv_obj_t *panel = ui_pixel_panel_create(s_screen[page], 12, 54, 216, 208, UI_PAPER);
+    s_label[page] = lv_label_create(panel);
+    lv_obj_set_pos(s_label[page], 10, 10);
+    lv_obj_set_style_text_font(s_label[page], &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_color(s_label[page], lv_color_hex(UI_INK), 0);
+    return s_screen[page];
+}
+
+static void refresh_identity(void) {
+    char buf[320];
+    int n = snprintf(buf, sizeof(buf),
+                     "ID   PASSPORT-defc\n"
+                     "NAME PETER\n"
+                     "LAYER 0 / PUBLIC SELF\n\n"
+                     "VALUES\n"
+                     "  %s %s %s\n\n"
+                     "INTERESTS\n"
+                     "  %s %s\n\n"
+                     "OK    TAP / SIMULATE\n"
+                     "UP/DN CHANGE PAGE",
+                     consensus_value_name(0), consensus_value_name(2),
+                     consensus_value_name(3), consensus_interest_name(0),
+                     consensus_interest_name(1));
+    if (n < 0) return;
+    lv_label_set_text(s_label[PAGE_IDENTITY], buf);
+}
+
+static void refresh_tags(void) {
+    char buf[512];
+    const uint8_t base = (uint8_t)((s_tag_cursor / 8u) * 8u);
+    int n = snprintf(buf, sizeof(buf), "MY VALUE TAGS  %u/16\n\n",
+                     (unsigned)(s_tag_cursor + 1u));
+    if (n < 0) return;
+    for (uint8_t i = 0; i < 8u && base + i < CONSENSUS_TAG_COUNT; i++) {
+        const uint8_t id = (uint8_t)(base + i);
+        const bool set = consensus_profile_has_value(&s_self, id);
+        int wrote = snprintf(buf + n, sizeof(buf) - (size_t)n, "%c [%c] %s\n",
+                             id == s_tag_cursor ? '>' : ' ',
+                             set ? 'x' : ' ', consensus_value_name(id));
+        if (wrote < 0 || (size_t)n + (size_t)wrote >= sizeof(buf)) return;
+        n += wrote;
+    }
+    int tail = snprintf(buf + n, sizeof(buf) - (size_t)n,
+                        "\nUP/DOWN MOVE\nOK       TOGGLE");
+    if (tail > 0) n += tail;
+    lv_label_set_text(s_label[PAGE_TAGS], buf);
+}
+
+static void append_common(char *buf, size_t cap, int *n, uint32_t mask,
+                          const char *(*name_fn)(uint8_t)) {
+    uint8_t shown = 0;
+    for (uint8_t i = 0; i < CONSENSUS_TAG_COUNT && shown < 4u; i++) {
+        if ((mask & (UINT32_C(1) << i)) == 0u) continue;
+        int wrote = snprintf(buf + *n, cap - (size_t)*n, "%s ", name_fn(i));
+        if (wrote <= 0 || (size_t)*n + (size_t)wrote >= cap) return;
+        *n += wrote;
+        shown++;
+    }
+    if (shown == 0u) {
+        int wrote = snprintf(buf + *n, cap - (size_t)*n, "-");
+        if (wrote > 0) *n += wrote;
+    }
+}
+
+static void refresh_result(void) {
+    char buf[384];
+    const mock_peer_t *peer = &s_peers[s_peer_index];
+    if (!s_tap_done) {
+        lv_label_set_text(s_label[PAGE_RESULT],
+                          "NO TAP YET\n\nGo to ID CARD\nand press OK.");
+        return;
+    }
+    int n = snprintf(buf, sizeof(buf),
+                     "PEER   %s\n"
+                     "SCORE  %u (+30 base)\n"
+                     "TRUST  %u\n"
+                     "VISIBLE %s\n\n"
+                     "COMMON VALUES\n  ",
+                     peer->label, (unsigned)s_result.score,
+                     (unsigned)s_result.trust_depth,
+                     consensus_layer_label(s_result.visible_layer));
+    if (n < 0) return;
+    append_common(buf, sizeof(buf), &n, s_result.common_values, consensus_value_name);
+    int mid = snprintf(buf + n, sizeof(buf) - (size_t)n, "\nCOMMON INTERESTS\n  ");
+    if (mid > 0) n += mid;
+    append_common(buf, sizeof(buf), &n, s_result.common_interests, consensus_interest_name);
+    int tail = snprintf(buf + n, sizeof(buf) - (size_t)n,
+                        "\n\nOK    NEXT PEER\nUP/DN CHANGE PAGE");
+    if (tail > 0) n += tail;
+    lv_label_set_text(s_label[PAGE_RESULT], buf);
+}
+
+static void refresh_page(void) {
+    switch (s_page) {
+        case PAGE_TAGS:   refresh_tags(); break;
+        case PAGE_RESULT: refresh_result(); break;
+        default:          refresh_identity(); break;
+    }
+}
+
+static void show_page(app_page_t page) {
+    s_page = page;
+    refresh_page();
+    lv_screen_load(s_screen[s_page]);
+}
+
+// ---------------------------------------------------------------------------
+// Public API
+// ---------------------------------------------------------------------------
+esp_err_t identity_app_start(void) {
+    init_profiles();
+    make_screen(PAGE_IDENTITY, "ID CARD");
+    make_screen(PAGE_TAGS, "MY TAGS");
+    make_screen(PAGE_RESULT, "CONSENSUS");
+    show_page(PAGE_IDENTITY);
+    ESP_LOGI(TAG, "identity consensus app ready (mock NFC peers=%d)",
+             (int)(sizeof(s_peers) / sizeof(s_peers[0])));
+    return ESP_OK;
+}
+
+void identity_app_on_key(bsp_btn_t btn, bsp_btn_ev_t ev) {
+    if (ev != BSP_BTN_CLICK && ev != BSP_BTN_LONG) return;
+    if (!bsp_lvgl_lock(250)) return;
+
+    if (ev == BSP_BTN_LONG && btn == BSP_BTN_OK) {
+        show_page(PAGE_IDENTITY);
+        bsp_lvgl_unlock();
+        return;
+    }
+
+    if (ev != BSP_BTN_CLICK) {
+        bsp_lvgl_unlock();
+        return;
+    }
+
+    if (btn == BSP_BTN_UP || btn == BSP_BTN_DOWN) {
+        const int step = (btn == BSP_BTN_UP) ? -1 : 1;
+        if (s_page == PAGE_TAGS) {
+            s_tag_cursor = (uint8_t)((s_tag_cursor + CONSENSUS_TAG_COUNT + step)
+                                     % CONSENSUS_TAG_COUNT);
+            refresh_tags();
+        } else {
+            const int next = ((int)s_page + step + PAGE_COUNT) % PAGE_COUNT;
+            show_page((app_page_t)next);
+        }
+    } else if (btn == BSP_BTN_OK) {
+        if (s_page == PAGE_TAGS) {
+            if (consensus_profile_has_value(&s_self, s_tag_cursor)) {
+                consensus_profile_clear_value(&s_self, s_tag_cursor);
+            } else {
+                consensus_profile_set_value(&s_self, s_tag_cursor);
+            }
+            log_event("passport.identity.synced");
+            refresh_tags();
+        } else {
+            s_peer_index = (uint8_t)((s_peer_index + 1u)
+                                     % (sizeof(s_peers) / sizeof(s_peers[0])));
+            run_tap();
+            show_page(PAGE_RESULT);
+        }
+    }
+    bsp_lvgl_unlock();
+}

@@ -1,0 +1,8 @@
+idf_component_register(
+    SRCS "main.c"
+         "identity_app.c"
+         "ui_pixel.c"
+         "ui_pixel_math.c"
+    INCLUDE_DIRS "."
+    REQUIRES bsp consensus esp_timer nvs_flash
+)
