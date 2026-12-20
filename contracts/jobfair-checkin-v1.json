@@ -1,0 +1,120 @@
+{
+  "contract": "jobfair-checkin-v1",
+  "status": "proposed",
+  "legal_review": "required",
+  "scene": "docs/scenes/jobfair-passport.md",
+  "notes": [
+    "Skeleton only. This file does not implement firmware, SaaS routes, or clients.",
+    "Real-device check-in is decided to align with looma-zervi on 106.",
+    "After check-in, authorized three-client services use local zervi-rust.",
+    "Local looma-zervi currently has no jobfair check-in route, page, or jobfair_checkins table.",
+    "Do not treat the items marked not_implemented_on_looma_zervi as existing APIs.",
+    "Live 106 was not verified while api.szbolent.com is mapped to 127.0.0.1."
+  ],
+  "passport": {
+    "role": "middle_access_card",
+    "holds_login_token": false,
+    "holds_resume": false,
+    "ntag_allows": ["entry_url", "short_id"],
+    "ntag_forbids": ["token", "resume", "school", "major", "gender", "grade", "portrait"]
+  },
+  "authorized_aggregate_fields": {
+    "fields": ["school", "major", "gender", "grade"],
+    "destination": "saas",
+    "requires": ["consent", "entrance_notice"],
+    "write_to_ntag": false
+  },
+  "saas_real_device": {
+    "owner": "looma-zervi",
+    "host": "https://api.szbolent.com",
+    "live_verified": false
+  },
+  "local_later_services": {
+    "owner": "zervi-rust",
+    "existing_on_origin_main": "0b87bd4",
+    "checkin_grants_membership": false
+  },
+  "steps": [
+    {
+      "id": "arrive",
+      "implemented": true
+    },
+    {
+      "id": "passport_show_entry_and_short_id",
+      "implemented_on_this_firmware": false,
+      "note": "Current pilot firmware still shows the Layer-0 identity card. NFC is MOCK."
+    },
+    {
+      "id": "open_entry",
+      "implemented": "phone_or_terminal"
+    },
+    {
+      "id": "login_106",
+      "owner": "looma-zervi",
+      "implemented_on_looma_zervi": true,
+      "routes": [
+        "POST /v1/auth/sms/send-code",
+        "POST /v1/auth/sms/login",
+        "POST /v1/auth/login"
+      ]
+    },
+    {
+      "id": "check_in",
+      "owner": "looma-zervi",
+      "status": "not_implemented_on_looma_zervi",
+      "proposed": {
+        "method": "POST",
+        "path": "/v1/jobfair/check-in",
+        "auth": "bearer",
+        "body": {
+          "event_id": "required",
+          "intent": "optional"
+        }
+      }
+    },
+    {
+      "id": "bind_short_id",
+      "owner": "looma-zervi",
+      "status": "not_implemented_on_looma_zervi",
+      "proposed": {
+        "method": "POST",
+        "path": "/v1/jobfair/passport/bind",
+        "auth": "bearer",
+        "body": {
+          "short_id": "required",
+          "event_id": "required"
+        }
+      }
+    },
+    {
+      "id": "grant_event_membership",
+      "owner": "looma-zervi",
+      "status": "not_implemented_on_looma_zervi",
+      "note": "looma-zervi has organizer POST /v1/jobfair/events/<event_id>/members. Check-in does not grant membership. A jobseeker self-join after check-in is not implemented.",
+      "proposed": {
+        "role": "jobseeker",
+        "explicit_step_after_check_in": true
+      }
+    },
+    {
+      "id": "consent",
+      "owner": "saas_account",
+      "implemented_on_looma_zervi": true,
+      "scope": "jobseeker_core",
+      "routes": [
+        "GET /v1/compliance/consent/status",
+        "POST /v1/compliance/consent/grant"
+      ]
+    },
+    {
+      "id": "login_local_zervi_rust",
+      "owner": "zervi-rust",
+      "note": "106 session does not become the local rust session by itself."
+    },
+    {
+      "id": "three_client_services",
+      "owner": "zervi-rust",
+      "requires": ["consent", "event_membership_for_event_window"]
+    }
+  ]
+}
