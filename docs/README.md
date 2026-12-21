@@ -214,7 +214,7 @@ provide reference material. Choose the entry that matches your task.
 | [Contributing](/docs/contribution/README.md) | Documentation, commits, and pull-request conventions |
 | [Brand assets](/docs/brand/README.md) | Product visual references and [brand language](/docs/brand/brand-and-product.md) |
 | [Fork guide](/docs/fork-guide.md) · [Changelog](/docs/CHANGELOG.md) | Downstream workflows and release history |
-| [Jobfair passport scene](/docs/scenes/jobfair-passport.md) | Skeleton scene contract for the jobfair access card. Firmware is unchanged. Legal review is still required. |
+| [Jobfair passport scene](/docs/scenes/jobfair-passport.md) | Current jobfair access-card contract: SaaS check-in, visitor binding and revoke implemented; firmware still Layer-0, 106 deployment and legal review pending. |
 
 ---
 

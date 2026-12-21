@@ -1,15 +1,19 @@
 {
   "contract": "jobfair-checkin-v1",
-  "status": "proposed",
+  "status": "implemented_pending_deployment",
   "legal_review": "required",
+  "updated": "2026-12-21",
   "scene": "docs/scenes/jobfair-passport.md",
+  "scene_zh_CN": "docs/scenes/jobfair-passport.zh_CN.md",
   "notes": [
-    "Skeleton only. This file does not implement firmware, SaaS routes, or clients.",
-    "Real-device check-in is decided to align with looma-zervi on 106.",
-    "After check-in, authorized three-client services use local zervi-rust.",
-    "Local looma-zervi currently has no jobfair check-in route, page, or jobfair_checkins table.",
-    "Do not treat the items marked not_implemented_on_looma_zervi as existing APIs.",
-    "Live 106 was not verified while api.szbolent.com is mapped to 127.0.0.1."
+    "No longer a skeleton: looma-zervi jobfair check-in routes, the jobfair_checkins table and its PG migration are implemented and tested.",
+    "Implemented on looma-zervi branch cursor/jobfair-check-in-99d5 at 72a7655; NOT yet deployed to 106.",
+    "Live 106 verified over SSH: api.szbolent.com serves looma-zervi f13d731 (gunicorn 127.0.0.1:5200, SQLite data/looma.db). Check-in routes return 404 and jobfair_checkins is absent.",
+    "Deploy target is a merge of 72a7655 with main (64d3967 / origin/main be8a1f8). Shipping the branch alone would roll 106 back past the admin console and views.",
+    "106 stores data in SQLite; on restart the schema loader creates jobfair_checkins and the partial unique index idempotently. PG migration scripts belong to the genzltd PG estate, not to this host.",
+    "Passport firmware is still Layer-0 (PASSPORT-defc) with MOCK NFC and a hardcoded short ID. Firmware secondary development is the remaining code-side gap.",
+    "Static short_id is a lookup key, not an authentication credential; it cannot resist tag cloning (NTAG 424 DNA would be a later layer).",
+    "Legal review for account, consent, entrance notice and aggregate fields remains required before real-device use."
   ],
   "passport": {
     "role": "middle_access_card",
@@ -27,12 +31,71 @@
   "saas_real_device": {
     "owner": "looma-zervi",
     "host": "https://api.szbolent.com",
-    "live_verified": false
+    "live_verified": true,
+    "deployed_commit": "f13d731",
+    "service": "gunicorn 127.0.0.1:5200 behind Nginx",
+    "database": "SQLite (/home/ubuntu/looma/data/looma.db), 81 tables + 3 views, no jobfair_checkins yet",
+    "jobfair_routes_live": false
   },
   "local_later_services": {
     "owner": "zervi-rust",
-    "existing_on_origin_main": "0b87bd4",
+    "existing_on_origin_main": "7cf5ce8",
+    "note": "PR #62 merged: gateway forwards /v1/mbti to Tatha /v1/mbti/analyze. The 106 session does not become the local rust session unless JWT_SECRET is aligned.",
     "checkin_grants_membership": false
+  },
+  "implementation": {
+    "owner": "looma-zervi",
+    "branch": "cursor/jobfair-check-in-99d5",
+    "commit": "72a7655",
+    "verification": "jobfair suite 71 passed; schema gate PASS; 24 targeted visitor/binding tests",
+    "short_id": {
+      "format": "^[A-Za-z0-9]{4,32}$ (4-hex compatible)",
+      "role": "correlation handle / lookup key",
+      "not": "authentication credential"
+    },
+    "routes": [
+      {
+        "method": "POST",
+        "path": "/v1/jobfair/check-in",
+        "auth": "bearer",
+        "body": {"event_id": "required", "intent": "optional"},
+        "writes": "identity_type=jobseeker, user_id from token"
+      },
+      {
+        "method": "POST",
+        "path": "/v1/jobfair/check-in/visitor",
+        "auth": "none",
+        "body": {"event_id": "required", "short_id": "required", "visitor_relation": "optional"},
+        "writes": "identity_type=visitor, user_id=NULL"
+      },
+      {
+        "method": "POST",
+        "path": "/v1/jobfair/passport/bind",
+        "auth": "bearer",
+        "body": {"short_id": "required", "event_id": "required"},
+        "returns": ["bound", "idempotent", "session_id", "bind_status", "superseded"]
+      },
+      {
+        "method": "POST",
+        "path": "/v1/jobfair/passport/revoke",
+        "auth": "bearer",
+        "body": {"event_id": "required", "short_id": "optional"},
+        "returns": ["revoked", "revoked_count"]
+      }
+    ],
+    "bind_session": {
+      "anchor": "jobfair_checkins: bind_session_id / bind_status / bound_at / revoked_at",
+      "uniqueness": "partial unique index: one active session per (short_id, event_id)",
+      "rules": [
+        "one_time: a short_id in one event has at most one active session",
+        "old_session_invalidated: same-user rebind is idempotent; different-user rebind marks the old active session superseded and starts a new one, keeping the old row as history",
+        "revoke: /passport/revoke is idempotent and scoped to the caller; closing an event revokes all its active sessions, reopening does not revive them"
+      ]
+    },
+    "storage": {
+      "sqlite": "product_schema.sql (79 tables + 3 views on this branch), applied idempotently by schema_loader on startup",
+      "pg": "backend/scripts/migrate_jobfair_checkins_pg.py (idempotent ADD COLUMN + partial unique index)"
+    }
   },
   "steps": [
     {
@@ -42,7 +105,7 @@
     {
       "id": "passport_show_entry_and_short_id",
       "implemented_on_this_firmware": false,
-      "note": "Current pilot firmware still shows the Layer-0 identity card. NFC is MOCK."
+      "note": "Current pilot firmware still shows the Layer-0 identity card (PASSPORT-defc). NFC is MOCK and the short ID is hardcoded."
     },
     {
       "id": "open_entry",
@@ -61,30 +124,45 @@
     {
       "id": "check_in",
       "owner": "looma-zervi",
-      "status": "not_implemented_on_looma_zervi",
-      "proposed": {
-        "method": "POST",
-        "path": "/v1/jobfair/check-in",
-        "auth": "bearer",
-        "body": {
-          "event_id": "required",
-          "intent": "optional"
-        }
-      }
+      "status": "implemented_on_branch_72a7655",
+      "deployed_on_106": false,
+      "method": "POST",
+      "path": "/v1/jobfair/check-in",
+      "auth": "bearer",
+      "body": {"event_id": "required", "intent": "optional"}
+    },
+    {
+      "id": "check_in_visitor",
+      "owner": "looma-zervi",
+      "status": "implemented_on_branch_72a7655",
+      "deployed_on_106": false,
+      "method": "POST",
+      "path": "/v1/jobfair/check-in/visitor",
+      "auth": "none",
+      "body": {"event_id": "required", "short_id": "required", "visitor_relation": "optional"},
+      "note": "Anonymous arrival bookkeeping for walk-ins; short_id is the ai-passport identifier, no temporary code and no family group."
     },
     {
       "id": "bind_short_id",
       "owner": "looma-zervi",
-      "status": "not_implemented_on_looma_zervi",
-      "proposed": {
-        "method": "POST",
-        "path": "/v1/jobfair/passport/bind",
-        "auth": "bearer",
-        "body": {
-          "short_id": "required",
-          "event_id": "required"
-        }
-      }
+      "status": "implemented_on_branch_72a7655",
+      "deployed_on_106": false,
+      "method": "POST",
+      "path": "/v1/jobfair/passport/bind",
+      "auth": "bearer",
+      "body": {"short_id": "required", "event_id": "required"},
+      "note": "First layer of the authorization bridge: one-time binding, old-session invalidation, revoke; see implementation.bind_session."
+    },
+    {
+      "id": "revoke_session",
+      "owner": "looma-zervi",
+      "status": "implemented_on_branch_72a7655",
+      "deployed_on_106": false,
+      "method": "POST",
+      "path": "/v1/jobfair/passport/revoke",
+      "auth": "bearer",
+      "body": {"event_id": "required", "short_id": "optional"},
+      "note": "Also triggered by event close for all active sessions in that event."
     },
     {
       "id": "grant_event_membership",
@@ -109,7 +187,7 @@
     {
       "id": "login_local_zervi_rust",
       "owner": "zervi-rust",
-      "note": "106 session does not become the local rust session by itself."
+      "note": "106 session does not become the local rust session by itself; both sides are HS256 with iss=looma, sub=user_id, so aligning JWT_SECRET makes them mutually recognize tokens."
     },
     {
       "id": "three_client_services",
