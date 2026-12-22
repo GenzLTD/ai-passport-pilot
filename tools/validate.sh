@@ -99,6 +99,18 @@ run_static_checks() {
             tests/test_key_guard.c -o "${test_dir}/test_key_guard"
         "${test_dir}/test_key_guard"
     fi
+    # device-link-v1 分帧器：纯 C，无 IDF/Arduino 依赖；向量由 tools/vectors2h.py 生成
+    if [[ -f components/device_link/src/device_link_frame.c ]]; then
+        mkdir -p "${test_dir}/include"
+        PYTHONDONTWRITEBYTECODE=1 python3 tools/vectors2h.py \
+            --json tests/vectors/device-link-v1.vectors.json \
+            --out "${test_dir}/include/device_link_vectors.h"
+        "${CC:-cc}" -std=c11 -Wall -Wextra -Werror \
+            -Icomponents/device_link/include -I"${test_dir}/include" \
+            tests/test_device_link_frame.c components/device_link/src/device_link_frame.c \
+            -o "${test_dir}/test_device_link_frame"
+        "${test_dir}/test_device_link_frame"
+    fi
     "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -Icomponents/bsp/src \
         tests/test_bsp_display_rounding.c components/bsp/src/bsp_display_rounding.c \
         -o "${test_dir}/test_bsp_display_rounding"
