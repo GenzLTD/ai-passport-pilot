@@ -110,6 +110,18 @@ run_static_checks() {
             tests/test_device_link_frame.c components/device_link/src/device_link_frame.c \
             -o "${test_dir}/test_device_link_frame"
         "${test_dir}/test_device_link_frame"
+        "${CC:-cc}" -std=c11 -Wall -Wextra -Werror \
+            -Icomponents/device_link/include -I"${test_dir}/include" \
+            tests/test_device_link_session.c \
+            components/device_link/src/device_link_session.c \
+            components/device_link/src/device_link_frame.c \
+            -o "${test_dir}/test_device_link_session"
+        "${test_dir}/test_device_link_session"
+        "${CC:-cc}" -std=c11 -Wall -Wextra -Werror \
+            -Icomponents/device_link/include \
+            tests/test_device_link_uuids.c components/device_link/src/device_link_uuids.c \
+            -o "${test_dir}/test_device_link_uuids"
+        "${test_dir}/test_device_link_uuids"
     fi
     "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -Icomponents/bsp/src \
         tests/test_bsp_display_rounding.c components/bsp/src/bsp_display_rounding.c \

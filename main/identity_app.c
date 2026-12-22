@@ -16,6 +16,7 @@
 #include "ui_pixel.h"
 #include "lvgl.h"
 #include "esp_log.h"
+#include "passport_link.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -225,6 +226,10 @@ esp_err_t identity_app_start(void) {
     make_screen(PAGE_TAGS, "MY TAGS");
     make_screen(PAGE_RESULT, "CONSENSUS");
     show_page(PAGE_IDENTITY);
+    const esp_err_t link_err = passport_link_start();
+    if (link_err != ESP_OK) {
+        ESP_LOGW(TAG, "device-link start failed: %s", esp_err_to_name(link_err));
+    }
     ESP_LOGI(TAG, "identity consensus app ready (mock NFC peers=%d)",
              (int)(sizeof(s_peers) / sizeof(s_peers[0])));
     return ESP_OK;
