@@ -6,6 +6,7 @@
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/queue.h"
 #include "freertos/task.h"
 
 #include "nimble/nimble_port.h"
@@ -45,27 +46,70 @@ static dl_peer_config_t s_cfg;
 static char s_adv_name[40];
 static esp_timer_handle_t s_tick_timer;
 
+/* GAP 事件回调前向声明：必须作为 ble_gap_adv_start 的事件回调注册，
+ * 否则连接/断开事件收不到，s_conn_handle 永远为 NONE，notify 全部被丢弃。 */
+static int gap_event(struct ble_gap_event *event, void *arg);
+
 static uint32_t now_ms(void)
 {
     return (uint32_t)(esp_timer_get_time() / 1000);
 }
 
 /* ------------------------------------------------------------ 会话 → BLE */
+/*
+ * 会话的 handle_frame 运行在 GATT 写回调里；在回调内直接 notify 会在
+ * NimBLE host 任务里同步发 ATT 通知，可能导致 hello_ack 发不出去。
+ * 因此出站帧先入队，由独立的 tx 任务在回调之外 notify。
+ */
+typedef struct {
+    uint16_t len;
+    uint8_t data[DL_FRAME_MAX_BYTES];
+} link_tx_item_t;
+
+#define LINK_TX_QUEUE_DEPTH 8
+static QueueHandle_t s_tx_queue;
+
+static void tx_task(void *arg)
+{
+    (void)arg;
+    link_tx_item_t item;
+    for (;;) {
+        if (xQueueReceive(s_tx_queue, &item, portMAX_DELAY) != pdTRUE) {
+            continue;
+        }
+        if (s_conn_handle == BLE_HS_CONN_HANDLE_NONE || item.len == 0) {
+            continue;
+        }
+        struct os_mbuf *om = ble_hs_mbuf_from_flat(item.data, item.len);
+        if (om == NULL) {
+            ESP_LOGW(TAG, "notify buffer alloc failed (%u B)", (unsigned)item.len);
+            continue;
+        }
+        const int rc = ble_gatts_notify_custom(s_conn_handle, s_tx_val_handle, om);
+        if (rc != 0) {
+            ESP_LOGW(TAG, "notify failed rc=%d", rc);
+        }
+    }
+}
 
 static void link_send(const char *frame, size_t len, void *user)
 {
     (void)user;
-    if (s_conn_handle == BLE_HS_CONN_HANDLE_NONE || len == 0) {
+    if (s_conn_handle == BLE_HS_CONN_HANDLE_NONE || len == 0 || s_tx_queue == NULL) {
         return;
     }
-    struct os_mbuf *om = ble_hs_mbuf_from_flat(frame, (uint16_t)len);
-    if (om == NULL) {
-        ESP_LOGW(TAG, "notify buffer alloc failed (%u B)", (unsigned)len);
+    /* 协议要求「帧 + '\n'」；session 组出的 frame 不含终止符，这里统一补上，
+     * 否则对端分帧器永远拼不出整帧（hello_ack/result_ack/pong 都会发不出去）。 */
+    if (len + 1 > DL_FRAME_MAX_BYTES) {
+        ESP_LOGW(TAG, "tx frame too large (%u B)", (unsigned)len);
         return;
     }
-    const int rc = ble_gatts_notify_custom(s_conn_handle, s_tx_val_handle, om);
-    if (rc != 0) {
-        ESP_LOGW(TAG, "notify failed rc=%d", rc);
+    link_tx_item_t item;
+    item.len = (uint16_t)(len + 1);
+    memcpy(item.data, frame, len);
+    item.data[len] = '\n';
+    if (xQueueSend(s_tx_queue, &item, 0) != pdTRUE) {
+        ESP_LOGW(TAG, "tx queue full, drop %u B", (unsigned)len);
     }
 }
 
@@ -189,7 +233,7 @@ static void advertise(void)
     params.disc_mode = BLE_GAP_DISC_MODE_GEN;
 
     rc = ble_gap_adv_start(BLE_OWN_ADDR_PUBLIC, NULL, BLE_HS_FOREVER, &params,
-                           NULL, NULL);
+                           gap_event, NULL);
     if (rc != 0) {
         ESP_LOGE(TAG, "adv start rc=%d", rc);
         return;
@@ -306,6 +350,16 @@ esp_err_t passport_link_start(void)
 
     dl_session_init(&s_session, &s_cfg, link_send, NULL);
     dl_framer_init(&s_framer, now_ms());
+
+    s_tx_queue = xQueueCreate(LINK_TX_QUEUE_DEPTH, sizeof(link_tx_item_t));
+    if (s_tx_queue == NULL) {
+        ESP_LOGE(TAG, "tx queue create failed");
+        return ESP_ERR_NO_MEM;
+    }
+    if (xTaskCreate(tx_task, "passport_tx", 4096, NULL, 5, NULL) != pdPASS) {
+        ESP_LOGE(TAG, "tx task create failed");
+        return ESP_ERR_NO_MEM;
+    }
 
     esp_err_t err = nimble_port_init();
     if (err != ESP_OK) {
