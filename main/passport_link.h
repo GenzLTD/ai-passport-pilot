@@ -27,7 +27,7 @@ extern "C" {
 #endif
 
 /* 启动 GATT 服务与广播。重复调用是安全的，只会在第一次真正初始化。 */
-esp_err_t passport_link_start(void);
+esp_err_t passport_link_start(const char *short_id);
 
 /* 当前链路状态，供 UI 查询 */
 dl_state_t passport_link_state(void);

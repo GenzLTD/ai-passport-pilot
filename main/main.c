@@ -4,6 +4,7 @@
 #include "bsp_display.h"
 #include "bsp_button.h"
 #include "bsp_pins.h"
+#include "identity_persistence.h"
 #include "identity_app.h"
 #include "key_guard.h"
 #include "lvgl.h"
@@ -69,6 +70,12 @@ void app_main(void) {
         ESP_LOGI(TAG, "按键唤醒:先屏蔽按键动作直到松手");
     }
 
+    esp_err_t err = identity_persistence_init();
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "身份持久化初始化失败: %s", esp_err_to_name(err));
+        return;
+    }
+
     bsp_i2c_init();
     bsp_i2c_scan();
 
@@ -80,7 +87,7 @@ void app_main(void) {
     }
     bsp_display_backlight(100);
 
-    esp_err_t err = input_dispatch_init();
+    err = input_dispatch_init();
     if (err == ESP_OK) {
         err = bsp_button_init(on_key, NULL);
     }
@@ -99,8 +106,12 @@ void app_main(void) {
     }
 
     if (bsp_lvgl_lock(1000)) {
-        identity_app_start();
+        err = identity_app_start();
         bsp_lvgl_unlock();
+        if (err != ESP_OK) {
+            ESP_LOGE(TAG, "身份应用启动失败: %s", esp_err_to_name(err));
+            return;
+        }
         s_input_ready = true;
     } else {
         ESP_LOGE(TAG, "LVGL 锁超时，应用未就绪");

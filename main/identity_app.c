@@ -11,6 +11,7 @@
 #include "identity_app.h"
 
 #include "consensus.h"
+#include "identity_persistence.h"
 #include "bsp_display.h"
 #include "bsp_button.h"
 #include "ui_pixel.h"
@@ -41,6 +42,8 @@ static lv_obj_t *s_label[PAGE_COUNT];
 static app_page_t s_page = PAGE_IDENTITY;
 
 static consensus_profile_t s_self;
+static char s_short_id[IDENTITY_STORE_SHORT_ID_MAX + 1u] =
+    PASSPORT_LINK_SHORT_ID;
 static consensus_result_t s_result;
 static mock_peer_t s_peers[3];
 static uint8_t s_peer_index;
@@ -48,7 +51,8 @@ static uint8_t s_tag_cursor;
 static bool s_tap_done;
 
 static void log_event(const char *event_type) {
-    ESP_LOGI(TAG, "EVENT {\"event_type\":\"%s\",\"badge_id\":\"defc\"}", event_type);
+    ESP_LOGI(TAG, "EVENT {\"event_type\":\"%s\",\"badge_id\":\"%s\"}",
+             event_type, s_short_id);
 }
 
 // ---------------------------------------------------------------------------
@@ -66,10 +70,17 @@ static void add_interest(consensus_profile_t *p, uint8_t a, uint8_t b, uint8_t c
     if (c != 0xFFu) consensus_profile_set_interest(p, c);
 }
 
-static void init_profiles(void) {
+static void init_profiles(const identity_store_record_t *saved) {
     consensus_profile_init(&s_self);
-    add_value(&s_self, 0u, 2u, 3u);        // OPEN, BUILD, LEARN
-    add_interest(&s_self, 0u, 1u, 0xFFu);  // AI, CODE
+    if (saved != NULL) {
+        s_self.value_mask = saved->value_mask;
+        s_self.interest_mask = saved->interest_mask;
+        snprintf(s_short_id, sizeof(s_short_id), "%s", saved->short_id);
+    } else {
+        snprintf(s_short_id, sizeof(s_short_id), "%s", PASSPORT_LINK_SHORT_ID);
+        add_value(&s_self, 0u, 2u, 3u);        // OPEN, BUILD, LEARN
+        add_interest(&s_self, 0u, 1u, 0xFFu);  // AI, CODE
+    }
 
     for (size_t i = 0; i < 3; i++) {
         consensus_profile_init(&s_peers[i].profile);
@@ -122,7 +133,7 @@ static lv_obj_t *make_screen(app_page_t page, const char *title) {
 static void refresh_identity(void) {
     char buf[320];
     int n = snprintf(buf, sizeof(buf),
-                     "ID   PASSPORT-defc\n"
+                     "ID   PASSPORT-%s\n"
                      "NAME PETER\n"
                      "LAYER 0 / PUBLIC SELF\n\n"
                      "VALUES\n"
@@ -131,7 +142,7 @@ static void refresh_identity(void) {
                      "  %s %s\n\n"
                      "OK    TAP / SIMULATE\n"
                      "UP/DN CHANGE PAGE",
-                     consensus_value_name(0), consensus_value_name(2),
+                     s_short_id, consensus_value_name(0), consensus_value_name(2),
                      consensus_value_name(3), consensus_interest_name(0),
                      consensus_interest_name(1));
     if (n < 0) return;
@@ -221,12 +232,31 @@ static void show_page(app_page_t page) {
 // Public API
 // ---------------------------------------------------------------------------
 esp_err_t identity_app_start(void) {
-    init_profiles();
+    identity_store_record_t saved;
+    const esp_err_t load_err = identity_persistence_load(&saved);
+    if (load_err == ESP_OK) {
+        init_profiles(&saved);
+    } else if (load_err == ESP_ERR_NOT_FOUND) {
+        init_profiles(NULL);
+        const esp_err_t save_err =
+            identity_persistence_request_save(s_short_id,
+                                              s_self.value_mask,
+                                              s_self.interest_mask);
+        if (save_err != ESP_OK) {
+            ESP_LOGE(TAG, "default identity save request failed: %s",
+                     esp_err_to_name(save_err));
+            return save_err;
+        }
+    } else {
+        ESP_LOGE(TAG, "identity load failed: %s", esp_err_to_name(load_err));
+        return load_err;
+    }
+
     make_screen(PAGE_IDENTITY, "ID CARD");
     make_screen(PAGE_TAGS, "MY TAGS");
     make_screen(PAGE_RESULT, "CONSENSUS");
     show_page(PAGE_IDENTITY);
-    const esp_err_t link_err = passport_link_start();
+    const esp_err_t link_err = passport_link_start(s_short_id);
     if (link_err != ESP_OK) {
         ESP_LOGW(TAG, "device-link start failed: %s", esp_err_to_name(link_err));
     }
@@ -266,6 +296,14 @@ void identity_app_on_key(bsp_btn_t btn, bsp_btn_ev_t ev) {
                 consensus_profile_clear_value(&s_self, s_tag_cursor);
             } else {
                 consensus_profile_set_value(&s_self, s_tag_cursor);
+            }
+            const esp_err_t save_err =
+                identity_persistence_request_save(s_short_id,
+                                                  s_self.value_mask,
+                                                  s_self.interest_mask);
+            if (save_err != ESP_OK) {
+                ESP_LOGW(TAG, "identity save request failed: %s",
+                         esp_err_to_name(save_err));
             }
             log_event("passport.identity.synced");
             refresh_tags();

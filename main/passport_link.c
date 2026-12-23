@@ -18,6 +18,7 @@
 #include "services/gatt/ble_svc_gatt.h"
 
 #include "device_link_frame.h"
+#include "identity_store.h"
 #include "device_link_session.h"
 #include "device_link_uuids.h"
 
@@ -324,10 +325,13 @@ static void host_task(void *param)
 
 /* -------------------------------------------------------------------- 对外 */
 
-esp_err_t passport_link_start(void)
+esp_err_t passport_link_start(const char *short_id)
 {
     if (s_started) {
         return ESP_OK;
+    }
+    if (!identity_store_short_id_valid(short_id)) {
+        return ESP_ERR_INVALID_ARG;
     }
 
     if (memcmp(s_svc_uuid.value, dl_uuid_service_le, sizeof(dl_uuid_service_le)) != 0 ||
@@ -338,7 +342,7 @@ esp_err_t passport_link_start(void)
     }
 
     memset(&s_cfg, 0, sizeof(s_cfg));
-    snprintf(s_cfg.short_id, sizeof(s_cfg.short_id), "%s", PASSPORT_LINK_SHORT_ID);
+    snprintf(s_cfg.short_id, sizeof(s_cfg.short_id), "%s", short_id);
     snprintf(s_cfg.fw, sizeof(s_cfg.fw), "%s", PASSPORT_LINK_FW_TAG);
     s_cfg.entry_url[0] = '\0';
     s_cfg.screen_w = 240;
