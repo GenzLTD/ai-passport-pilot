@@ -24,12 +24,12 @@ $IDF_TOOLS = Join-Path $IDF_ROOT 'tools'
 $PY_ENV_NAME    = 'idf5.5_py3.13_env'
 $GDB_VER        = '16.3_20250913'
 $RISCV_VER      = 'esp-14.2.0_20251107'
-CMAKE_VER       = '3.30.2'
-NINJA_VER       = '1.12.1'
-IDFEXE_VER      = '1.0.3'
-CCACHE_VER      = '4.12.1'
-OPENOCD_VER     = 'v0.12.0-esp32-20251215'
-ROM_ELFS_VER    = '20241011'
+$CMAKE_VER      = '3.30.2'
+$NINJA_VER      = '1.12.1'
+$IDFEXE_VER     = '1.0.3'
+$CCACHE_VER     = '4.12.1'
+$OPENOCD_VER    = 'v0.12.0-esp32-20251215'
+$ROM_ELFS_VER   = '20241011'
 
 $PY_ENV     = Join-Path $IDF_TOOLS "python_env\$PY_ENV_NAME"
 $IDF_PY     = Join-Path $PY_ENV 'Scripts\python.exe'
@@ -51,6 +51,7 @@ $ToolBins = @(
     "$IDF_TOOLS\tools\riscv32-esp-elf-gdb\$GDB_VER\riscv32-esp-elf-gdb\bin"
     "$IDF_TOOLS\tools\riscv32-esp-elf\$RISCV_VER\riscv32-esp-elf\bin"
     "$IDF_TOOLS\tools\cmake\$CMAKE_VER\cmake-$CMAKE_VER-windows-x86_64\bin"
+    "$IDF_TOOLS\tools\cmake\$CMAKE_VER\bin"
     "$IDF_TOOLS\tools\ninja\$NINJA_VER"
     "$IDF_TOOLS\tools\idf-exe\$IDFEXE_VER"
     "$IDF_TOOLS\tools\ccache\$CCACHE_VER\ccache-$CCACHE_VER-windows-x86_64"
