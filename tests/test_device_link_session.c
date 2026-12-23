@@ -239,6 +239,34 @@ static void test_result_show(void)
     expect_true(ack != NULL && strstr(ack, "\"shown\":true") != NULL,
                 "result_ack shown=true", "");
     expect_true(dl_session_display_valid(&session, 1200), "TTL 内可见", "");
+
+    dl_display_t copy;
+    expect_true(dl_session_display_copy(&session, 1200, &copy), "可复制显示内容", "");
+    expect_true(strcmp(copy.headline, session.display.headline) == 0,
+                "复制内容一致", copy.headline);
+}
+
+static void test_result_busy(void)
+{
+    printf("[busy] SHOWING 期间再次下发\n");
+    dl_session_t session;
+    dl_framer_t framer;
+    outbox_t out;
+    setup(&session, &framer, &out);
+
+    dl_session_on_connected(&session, 1000);
+    feed_frame_vector(&session, &framer, "hello_basic", 1100);
+    feed_frame_vector(&session, &framer, "result_show_codecare", 1200);
+
+    const size_t acks_before = out.count;
+    feed_frame_vector(&session, &framer, "result_show_codecare", 1300);
+
+    expect_true(strcmp(last_err_code(&out), "BUSY") == 0, "回 BUSY",
+                last_err_code(&out));
+    expect_true(out.count == acks_before + 1, "只新增 err 帧", "");
+    expect_true(session.state == DL_STATE_SHOWING, "保持 SHOWING",
+                dl_session_state_name(session.state));
+    expect_true(dl_session_display_valid(&session, 1300), "原有内容不丢失", "");
 }
 
 static void test_error_vectors(void)
@@ -424,6 +452,8 @@ int main(void)
     test_hello_handshake();
     printf("\n");
     test_result_show();
+    printf("\n");
+    test_result_busy();
     printf("\n");
     test_error_vectors();
     printf("\n");

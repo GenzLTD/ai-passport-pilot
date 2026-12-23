@@ -417,3 +417,8 @@ bool passport_link_display_valid(void)
 {
     return dl_session_display_valid(&s_session, now_ms());
 }
+
+bool passport_link_display_copy(dl_display_t *out)
+{
+    return dl_session_display_copy(&s_session, now_ms(), out);
+}

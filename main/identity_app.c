@@ -24,6 +24,8 @@
 
 static const char *TAG = "identity_app";
 
+LV_FONT_DECLARE(lv_font_passport_cjk_16);
+
 typedef enum {
     PAGE_IDENTITY = 0,
     PAGE_TAGS,
@@ -40,6 +42,11 @@ typedef struct {
 static lv_obj_t *s_screen[PAGE_COUNT];
 static lv_obj_t *s_label[PAGE_COUNT];
 static app_page_t s_page = PAGE_IDENTITY;
+
+static lv_obj_t *s_screen_link;
+static lv_obj_t *s_label_link;
+static bool s_link_visible;
+static app_page_t s_page_before_link = PAGE_IDENTITY;
 
 static consensus_profile_t s_self;
 static char s_short_id[IDENTITY_STORE_SHORT_ID_MAX + 1u] =
@@ -128,6 +135,32 @@ static lv_obj_t *make_screen(app_page_t page, const char *title) {
     lv_obj_set_style_text_font(s_label[page], &lv_font_montserrat_14, 0);
     lv_obj_set_style_text_color(s_label[page], lv_color_hex(UI_INK), 0);
     return s_screen[page];
+}
+
+static void make_link_screen(void) {
+    s_screen_link = ui_pixel_screen_create("RESULT");
+    lv_obj_t *panel = ui_pixel_panel_create(s_screen_link, 12, 54, 216, 208, UI_PAPER);
+    s_label_link = lv_label_create(panel);
+    lv_obj_set_pos(s_label_link, 10, 8);
+    lv_obj_set_width(s_label_link, 196);
+    lv_label_set_long_mode(s_label_link, LV_LABEL_LONG_WRAP);
+    lv_obj_set_style_text_font(s_label_link, &lv_font_passport_cjk_16, 0);
+    lv_obj_set_style_text_color(s_label_link, lv_color_hex(UI_INK), 0);
+}
+
+static void refresh_link_display(const dl_display_t *display) {
+    char buf[512];
+    int n = snprintf(buf, sizeof(buf), "%s\n\n", display->headline);
+    if (n < 0) return;
+    for (uint8_t i = 0; i < display->line_count; i++) {
+        const int wrote = snprintf(buf + n, sizeof(buf) - (size_t)n, "%s\n",
+                                   display->lines[i]);
+        if (wrote < 0 || (size_t)n + (size_t)wrote >= sizeof(buf)) return;
+        n += wrote;
+    }
+    snprintf(buf + n, sizeof(buf) - (size_t)n, "\nSTATUS %s\nTTL   %us",
+             display->status, (unsigned)display->ttl_s);
+    lv_label_set_text(s_label_link, buf);
 }
 
 static void refresh_identity(void) {
@@ -228,6 +261,33 @@ static void show_page(app_page_t page) {
     lv_screen_load(s_screen[s_page]);
 }
 
+void identity_app_tick(void) {
+    dl_display_t display;
+    const bool valid = passport_link_display_copy(&display);
+    static uint32_t calls;
+    calls++;
+    if ((calls % 25u) == 0u) {
+        ESP_LOGI(TAG, "tick valid=%d visible=%d", (int)valid, (int)s_link_visible);
+    }
+    if (valid) {
+        if (!s_link_visible) {
+            s_page_before_link = s_page;
+            refresh_link_display(&display);
+            lv_screen_load(s_screen_link);
+            s_link_visible = true;
+            ESP_LOGI(TAG, "link display show: %s (active=%p link=%p)",
+                     display.headline, (void *)lv_screen_active(),
+                     (void *)s_screen_link);
+        }
+        return;
+    }
+    if (s_link_visible) {
+        s_link_visible = false;
+        show_page(s_page_before_link);
+        ESP_LOGI(TAG, "link display hide");
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Public API
 // ---------------------------------------------------------------------------
@@ -255,6 +315,7 @@ esp_err_t identity_app_start(void) {
     make_screen(PAGE_IDENTITY, "ID CARD");
     make_screen(PAGE_TAGS, "MY TAGS");
     make_screen(PAGE_RESULT, "CONSENSUS");
+    make_link_screen();
     show_page(PAGE_IDENTITY);
     const esp_err_t link_err = passport_link_start(s_short_id);
     if (link_err != ESP_OK) {
@@ -268,6 +329,11 @@ esp_err_t identity_app_start(void) {
 void identity_app_on_key(bsp_btn_t btn, bsp_btn_ev_t ev) {
     if (ev != BSP_BTN_CLICK && ev != BSP_BTN_LONG) return;
     if (!bsp_lvgl_lock(250)) return;
+
+    if (s_link_visible) {
+        bsp_lvgl_unlock();
+        return;
+    }
 
     if (ev == BSP_BTN_LONG && btn == BSP_BTN_OK) {
         show_page(PAGE_IDENTITY);

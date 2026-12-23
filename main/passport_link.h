@@ -35,6 +35,9 @@ dl_state_t passport_link_state(void);
 /* 最近一次显示内容是否仍在 TTL 内 */
 bool passport_link_display_valid(void);
 
+/* 复制最近一次显示内容（headline / lines / ttl）；过期返回 false */
+bool passport_link_display_copy(dl_display_t *out);
+
 #ifdef __cplusplus
 }
 #endif

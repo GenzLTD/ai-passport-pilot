@@ -27,6 +27,7 @@ typedef struct {
 
 static QueueHandle_t s_input_queue;
 static TaskHandle_t s_input_task;
+static TaskHandle_t s_link_task;
 static volatile bool s_input_ready;
 static key_guard_t s_key_guard;
 
@@ -36,6 +37,18 @@ static void input_task(void *arg) {
     for (;;) {
         if (xQueueReceive(s_input_queue, &input, portMAX_DELAY) == pdTRUE) {
             identity_app_on_key(input.btn, input.event);
+        }
+    }
+}
+
+static void link_ui_task(void *arg) {
+    (void)arg;
+    for (;;) {
+        vTaskDelay(pdMS_TO_TICKS(200));
+        if (!s_input_ready) continue;
+        if (bsp_lvgl_lock(100)) {
+            identity_app_tick();
+            bsp_lvgl_unlock();
         }
     }
 }
@@ -113,6 +126,10 @@ void app_main(void) {
             return;
         }
         s_input_ready = true;
+        if (xTaskCreate(link_ui_task, "identity_link", 4096, NULL, 4, &s_link_task) != pdPASS) {
+            ESP_LOGW(TAG, "device-link UI task create failed");
+            s_link_task = NULL;
+        }
     } else {
         ESP_LOGE(TAG, "LVGL 锁超时，应用未就绪");
     }

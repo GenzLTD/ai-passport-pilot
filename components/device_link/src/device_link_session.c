@@ -253,6 +253,8 @@ const char *dl_session_err_name(dl_err_t error)
         return "UNKNOWN_TYPE";
     case DL_ERR_BAD_JSON:
         return "BAD_JSON";
+    case DL_ERR_BUSY:
+        return "BUSY";
     default:
         return "?";
     }
@@ -397,7 +399,12 @@ static void handle_result_show(dl_session_t *session, const char *frame, size_t 
     char id[16];
     json_get_string(frame, len, "m", id, sizeof(id));
 
-    if (session->state != DL_STATE_BOUND && session->state != DL_STATE_SHOWING) {
+    if (session->state == DL_STATE_SHOWING) {
+        send_err(session, DL_ERR_BUSY);
+        return;
+    }
+
+    if (session->state != DL_STATE_BOUND) {
         send_err(session, DL_ERR_NOT_READY);
         fault(session);
         return;
@@ -589,6 +596,16 @@ bool dl_session_display_valid(const dl_session_t *session, uint32_t now_ms)
         return false;
     }
     return (int32_t)(now_ms - session->display.expires_at_ms) < 0;
+}
+
+bool dl_session_display_copy(const dl_session_t *session, uint32_t now_ms,
+                             dl_display_t *out)
+{
+    if (out == NULL || !dl_session_display_valid(session, now_ms)) {
+        return false;
+    }
+    *out = session->display;
+    return true;
 }
 
 bool dl_session_wants_disconnect(const dl_session_t *session)

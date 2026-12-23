@@ -10,3 +10,7 @@ esp_err_t identity_app_start(void);
 
 // Key dispatch from the main input task. Takes the LVGL lock internally.
 void identity_app_on_key(bsp_btn_t btn, bsp_btn_ev_t ev);
+
+// Polls device-link display state and shows/restores the result screen.
+// Caller must hold the LVGL lock. Safe to call from a periodic task.
+void identity_app_tick(void);

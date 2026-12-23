@@ -48,7 +48,8 @@ typedef enum {
     DL_ERR_PROTO_UNSUPPORTED,
     DL_ERR_NOT_READY,
     DL_ERR_UNKNOWN_TYPE,
-    DL_ERR_BAD_JSON
+    DL_ERR_BAD_JSON,
+    DL_ERR_BUSY
 } dl_err_t;
 
 /* 设备自身身份，由各固件在启动时填好后传给会话 */
@@ -118,6 +119,10 @@ void dl_session_clear_disconnect(dl_session_t *session);
 
 /* 供 UI 与测试读取当前显示内容；已过期则返回 false */
 bool dl_session_display_valid(const dl_session_t *session, uint32_t now_ms);
+
+/* 复制当前显示内容；已过期或 out 为空返回 false */
+bool dl_session_display_copy(const dl_session_t *session, uint32_t now_ms,
+                             dl_display_t *out);
 
 const char *dl_session_state_name(dl_state_t state);
 const char *dl_session_err_name(dl_err_t error);
