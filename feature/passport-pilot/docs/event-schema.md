@@ -1,15 +1,19 @@
-# AI Passport 事件契约 v0.1.0
+<p align="right">
+  <a href="event-schema.zh_CN.md">简体中文</a> · <strong>English</strong>
+</p>
 
-> **状态：** Active · 5 台样机验证阶段
-> **分支：** `feature/passport-pilot`
-> **原则：** 5 台样机上的身份同步、碰一碰交换、刷机与体感交互统一用本 schema 记账；关键事件先本地记录，不上链。
-> **版本策略：** 新增 `event_type` 向后兼容；字段不可删除，只可追加可选字段。
+# AI Passport Event Contract v0.1.0
+
+> **Status:** Active · five-device validation phase
+> **Branch:** `feature/passport-pilot`
+> **Principle:** Identity sync, tap-to-exchange, flashing, and motion interactions on the five devices all record through this schema; key events are stored locally first and never go on-chain.
+> **Version policy:** New `event_type` values are backward compatible; fields are never removed, only optional fields may be appended.
 
 ---
 
-## 1. 信封（Envelope）
+## 1. Envelope
 
-所有事件必须按此结构序列化：
+All events must be serialized in this structure:
 
 ```json
 {
@@ -32,46 +36,46 @@
 }
 ```
 
-| 字段 | 类型 | 必填 | 说明 |
-|------|------|------|------|
-| `event_id` | string (UUID v4) | ✅ | 事件唯一标识，样机阶段允许用 `badge_id + 序号` 生成的确定性 UUID |
-| `event_type` | string | ✅ | 见 §2 注册表 |
-| `occurred_at` | string (ISO 8601 UTC) | ✅ | 事件发生时刻 |
-| `actor.type` | enum | ✅ | `user` / `device` / `system`；样机阶段设备侧事件一律 `device` |
-| `actor.id` | string | ✅ | 设备用 BLE 名 `Passport-XXXX`，用户用短 ID，禁止写姓名/手机号 |
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `event_id` | string (UUID v4) | ✅ | Unique event identifier; during the sample phase a deterministic UUID derived from `badge_id + sequence` is allowed |
+| `event_type` | string | ✅ | See §2 registry |
+| `occurred_at` | string (ISO 8601 UTC) | ✅ | Event occurrence time |
+| `actor.type` | enum | ✅ | `user` / `device` / `system`; device-side events during the sample phase are always `device` |
+| `actor.id` | string | ✅ | Devices use the BLE name `Passport-XXXX`; users use a short ID; never write names or phone numbers |
 | `subject.type` | enum | ✅ | `identity` / `badge` / `nfc_tag` / `play` / `gesture` |
-| `subject.id` | string | ✅ | 短 ID；NFC 标签只写后 4 位或哈希前缀 |
-| `payload` | object | ✅ | 事件上下文，见 §3；**不得包含简历、头像原图、人才画像全文** |
-| `trust.anchored` | bool | ✅ | 样机阶段恒为 `false` |
-| `trust.anchor_ref` | string\|null | ✅ | 样机阶段恒为 `null`，字段保留不删除 |
+| `subject.id` | string | ✅ | Short ID; for NFC tags write only the last 4 characters or a hash prefix |
+| `payload` | object | ✅ | Event context, see §3; **must not contain resumes, original avatar images, or full talent profiles** |
+| `trust.anchored` | bool | ✅ | Always `false` during the sample phase |
+| `trust.anchor_ref` | string\|null | ✅ | Always `null` during the sample phase; keep the field, never remove it |
 
 ---
 
-## 2. 事件类型注册表
+## 2. Event type registry
 
-### 2.1 本期认可（P0 · 5 台样机）
+### 2.1 Accepted in this phase (P0 · five devices)
 
-| event_type | 来源 | 触发点 | 对应样机 |
-|------------|------|--------|----------|
-| `passport.identity.synced` | 配置端（小程序或自有配置页） | BLE 同步头像/昵称/介绍完成 | #2 |
-| `passport.badge.flashed` | 刷机工位 | `full.bin` 校验通过并写入完成 | #1 / #5 |
-| `passport.play.installed` | 浏览器刷机工具 | 玩法包安装完成，身份卡功能保留 | #2 / #5 |
-| `passport.nfc.tapped` | 读端设备 | 被动 NTAG213 被读取一次 | #4 |
-| `passport.identity.exchanged` | 两台设备 | 完成一次双向身份交换（短 ID 互留） | #4 与 #2/#5 |
-| `passport.gesture.detected` | Motion 版设备 | 摇 / 倾 / 翻 / 挥被识别一次 | #5（P-20） |
+| event_type | Source | Trigger | Device |
+|------------|--------|---------|--------|
+| `passport.identity.synced` | Config side (mini program or own-brand config page) | BLE sync of avatar/nickname/bio completes | #2 |
+| `passport.badge.flashed` | Flashing station | `full.bin` verified and written | #1 / #5 |
+| `passport.play.installed` | Browser flashing tool | Play package installed and identity card features retained | #2 / #5 |
+| `passport.nfc.tapped` | Reader device | Passive NTAG213 read once | #4 |
+| `passport.identity.exchanged` | Two devices | One bidirectional identity exchange completes (short IDs exchanged) | #4 with #2/#5 |
+| `passport.gesture.detected` | Motion-edition device | Shake / tilt / flip / swing detected once | #5 (P-20) |
 
-### 2.2 预留（Phase 2，不进本期实现）
+### 2.2 Reserved (Phase 2, not implemented in this phase)
 
-| event_type | 触发点 |
-|------------|--------|
-| `passport.career.profile.linked` | 身份卡与职业档案完成短 ID 绑定 |
-| `passport.trust.anchored` | 外部信任层返回锚定引用后 |
+| event_type | Trigger |
+|------------|---------|
+| `passport.career.profile.linked` | Identity card and career profile complete short-ID binding |
+| `passport.trust.anchored` | After the external trust layer returns an anchor reference |
 
-> **不是事件：** 标准版（P-10）不产生 `passport.gesture.detected`。`bsp_motion_init()` 返回 `ESP_ERR_NOT_FOUND` 时，应用降级到按键，事件注册表也不注册该类型。
+> **Not an event:** the standard edition (P-10) does not produce `passport.gesture.detected`. When `bsp_motion_init()` returns `ESP_ERR_NOT_FOUND`, the app falls back to keys and the event registry does not register that type.
 
 ---
 
-## 3. Payload 规范
+## 3. Payload specification
 
 ### 3.1 `passport.identity.synced`
 
@@ -84,7 +88,7 @@
 }
 ```
 
-`source` 取值：`miniapp` / `web-config` / `local`。
+`source` values: `miniapp` / `web-config` / `local`.
 
 ### 3.2 `passport.badge.flashed`
 
@@ -99,7 +103,7 @@
 }
 ```
 
-`tool` 取值：`web-flasher` / `tool.folotoy.cn` / `cli`。固件校验值必填，用于复盘"哪台机器刷过哪个版本"。
+`tool` values: `web-flasher` / `tool.folotoy.cn` / `cli`. The firmware checksum is required for retrospective tracking of which device was flashed with which version.
 
 ### 3.3 `passport.play.installed`
 
@@ -124,7 +128,7 @@
 }
 ```
 
-`ndef_type` 取值：`uri` / `text` / `empty`。NTAG213 可用 NDEF 空间约 144 字节，只放短 ID 或 URL。
+`ndef_type` values: `uri` / `text` / `empty`. NTAG213 provides about 144 bytes of usable NDEF space; store only a short ID or URL.
 
 ### 3.5 `passport.identity.exchanged`
 
@@ -139,7 +143,7 @@
 }
 ```
 
-`consent` 必须为 `true` 才记成功；`false` 时记 `result: "declined"`，不写 `fields_shared` 内容。
+Record success only when `consent` is `true`; when `false`, record `result: "declined"` and do not write the `fields_shared` content.
 
 ### 3.6 `passport.gesture.detected`
 
@@ -153,41 +157,41 @@
 }
 ```
 
-`gesture` 取值：`shake` / `tilt` / `flip` / `swing`；`motion_mode` 取 `accel` 或 `accel_gyro`。`freshness_ms` 由应用用单调时钟计算，超过阈值必须丢弃，不能消费过期样本。
+`gesture` values: `shake` / `tilt` / `flip` / `swing`; `motion_mode` is `accel` or `accel_gyro`. The app computes `freshness_ms` with a monotonic clock; samples beyond the threshold must be dropped, never consumed.
 
 ---
 
-## 4. 信任字段的使用
+## 4. Using trust fields
 
-### 4.1 样机阶段（M0）
+### 4.1 Sample phase (M0)
 
-- 所有事件在设备侧只做结构化日志，`trust.anchored = false`、`trust.anchor_ref = null`。
-- 不展示给用户，不写进身份卡屏幕。
-- 日志落盘位置：`docs/assets/events-<badge_id>.jsonl`，仅记录短 ID 与事件类型。
+- All events are only structured logs on the device side: `trust.anchored = false`, `trust.anchor_ref = null`.
+- Not shown to users and not written to the identity card screen.
+- Log location: `docs/assets/events-<badge_id>.jsonl`, recording only short IDs and event types.
 
-### 4.2 后续阶段（M1，本期不实现）
+### 4.2 Later phase (M1, not implemented in this phase)
 
-- 需要外部信任层时，在事件生成后追加一次锚定调用，成功后回填 `trust.anchored = true` 与 `trust.anchor_ref`。
-- 锚定失败不得回滚业务事件，只记录失败原因。
-
----
-
-## 5. 实现约定
-
-| 项 | 约定 |
-|----|------|
-| 事件生产 | 只由一个工作任务串行产生，避免 I2C0 / BLE 并发争抢 |
-| 存储 | 本期用 JSONL 追加写；不引入数据库、不新建微服务 |
-| 隐私红线 | payload 不写简历、头像原图、手机号、人才画像全文；NFC 只写短 ID / URL |
-| 版本 | `event_type` 只增不删；payload 只加可选字段 |
-| 验收 | 每个 P0 事件必须能在 `#2/#4/#5` 上复现一次，并能在 `#1` 上确认未污染出厂基线 |
+- When an external trust layer is needed, append an anchoring call after event generation and backfill `trust.anchored = true` and `trust.anchor_ref` on success.
+- An anchoring failure must not roll back the business event; record only the failure reason.
 
 ---
 
-## 6. 版本历史
+## 5. Implementation conventions
 
-| 版本 | 日期 | 变更 |
-|------|------|------|
-| v0.1.0 | 2026-12-18 | 从内部事件契约改写为 AI Passport 语境；品牌词已全量替换；新增 6 个 P0 事件与隐私红线 |
+| Item | Convention |
+|------|------------|
+| Event production | Produced serially by one worker task to avoid I2C0 / BLE contention |
+| Storage | JSONL append-only in this phase; no database, no new microservice |
+| Privacy red lines | Payload must not include resumes, original avatar images, phone numbers, or full talent profiles; NFC stores only short ID / URL |
+| Versioning | `event_type` only added, never removed; payload only appends optional fields |
+| Acceptance | Each P0 event must be reproducible once on `#2/#4/#5`, and confirmed not to pollute the factory baseline on `#1` |
 
-*最后更新：2026-12-18 · 分支 `feature/passport-pilot`*
+---
+
+## 6. Version history
+
+| Version | Date | Change |
+|---------|------|--------|
+| v0.1.0 | 2026-12-18 | Rewritten from the internal event contract to the AI Passport context; all brand terms replaced; six P0 events and privacy red lines added |
+
+*Last updated: 2026-12-18 · branch `feature/passport-pilot`*
