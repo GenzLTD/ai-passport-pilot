@@ -1,52 +1,57 @@
-# 试点脚本（feature/passport-pilot）
+<p align="right">
+  <a href="README.zh_CN.md">简体中文</a> · <strong>English</strong>
+</p>
 
-本目录只放 **5 台样机试点专用**的脚本。固件本体的权威校验脚本仍在仓库根目录 `tools/`：
+# Pilot scripts (feature/passport-pilot)
 
-- `tools/validate.sh` —— 仓库结构与静态检查
-- `tools/verify_firmware.py` —— 固件产物校验
-- `tools/archive_firmware.py` —— 固件归档
+This directory holds scripts **only for the five-device pilot**. The authoritative firmware verification scripts remain in the repository root `tools/`:
 
-## 脚本
+- `tools/validate.sh` — repository structure and static checks
+- `tools/verify_firmware.py` — firmware artifact verification
+- `tools/archive_firmware.py` — firmware archiving
 
-| 脚本 | 用途 | 注意 |
-|------|------|------|
-| `build.sh` | 在仓库根目录跑 `idf.py build` + `merge-bin`，产出 `build/FoloToy-AI-Passport-full.bin` 和 sha256 | 需先激活 ESP-IDF 环境（见下） |
-| `flash.sh` | 带显式确认的刷机封装 | **#1 金机禁止刷**；必须输入设备尾号才执行 |
-| `verify_events.py` | 校验 `docs/assets/events-*.jsonl` 是否符合 `event-schema.md` | 纯标准库，检查事件类型、必填字段、隐私红线与 `consent` |
-| `activate-esp-idf.ps1` | Windows PowerShell 环境激活脚本 | 替代官方 `export.ps1`（后者在 PS 5.1 有 shell 误判 bug） |
-| `idf.py.cmd` | `idf.py` 启动器模板 | 复制到 `<IDF_ROOT>\bin\` 并置于 PATH 最前，避开 `idf-exe` 的同名桩 |
+## Scripts
 
-## 激活 ESP-IDF 环境（Windows）
+| Script | Purpose | Notes |
+|--------|---------|-------|
+| `build.sh` | Runs `idf.py build` + `merge-bin` from the repository root and produces `build/FoloToy-AI-Passport-full.bin` and its sha256 | Activate the ESP-IDF environment first (see below) |
+| `flash.sh` | Flashing wrapper with an explicit confirmation | **Device #1 golden unit must not be flashed**; requires entering the device's tail number to proceed |
+| `verify_events.py` | Validates `docs/assets/events-*.jsonl` against `event-schema.md` | Standard library only; checks event types, required fields, privacy red lines, and `consent` |
+| `activate-esp-idf.ps1` | Windows PowerShell environment activation script | Replaces the official `export.ps1` (which misdetects the shell on PowerShell 5.1) |
+| `idf.py.cmd` | `idf.py` launcher template | Copy to `<IDF_ROOT>\bin\` and put it first on PATH to avoid the same-named stub from `idf-exe` |
 
-官方 `export.ps1` 在部分 PowerShell 5.1 环境会误判 shell、legacy 版又受代理变量重复键影响，故提供直接设置环境变量的替代脚本：
+## Activating the ESP-IDF environment (Windows)
+
+The official `export.ps1` misdetects the shell in some PowerShell 5.1 environments, and the legacy version is affected by duplicate proxy variable keys. Use this alternative that sets environment variables directly:
 
 ```powershell
-# 1. 安装依赖：跑 ESP-IDF install.ps1 esp32c3（本机装在 D:\esp）
-# 2. 把 idf.py.cmd 复制到 D:\esp\bin\，PowerShell 里激活：
+# 1. Install dependencies: run ESP-IDF install.ps1 esp32c3 (installed at D:\esp on this machine)
+# 2. Copy idf.py.cmd to D:\esp\bin\, then activate in PowerShell:
 . .\feature\passport-pilot\scripts\activate-esp-idf.ps1
-# 3. 自定义安装根目录时先设 IDF_ROOT：
+# 3. Set IDF_ROOT first for a custom install root:
 #    $env:IDF_ROOT = 'E:\esp'; . .\feature\passport-pilot\scripts\activate-esp-idf.ps1
-# 4. 之后在任意项目目录用 idf.py
+# 4. Afterwards use idf.py from any project directory
 idf.py build
 ```
-本机已验证：`idf.py build` 返回 0，`Project build complete`（ESP-IDF 5.5.3 / ESP32-C3）。
 
-## 用法
+Verified on this machine: `idf.py build` returns 0 with `Project build complete` (ESP-IDF 5.5.3 / ESP32-C3).
+
+## Usage
 
 ```bash
-# 构建
+# Build
 bash feature/passport-pilot/scripts/build.sh
 
-# 刷机（端口按实际改）
+# Flash (adjust the port as needed)
 PORT=/dev/ttyUSB0 bash feature/passport-pilot/scripts/flash.sh
 
-# 校验事件日志
+# Validate event logs
 python3 feature/passport-pilot/scripts/verify_events.py
 python3 feature/passport-pilot/scripts/verify_events.py feature/passport-pilot/docs/assets/events-defc.jsonl
 ```
 
-## 源码边界
+## Source boundaries
 
-- **仓库根目录**：FoloToy 官方 `main` 基线（MIT），是固件事实源。
-- **`vendor/passport-os/`**：社区下游 fork 的完整源码（MIT），以 subtree 引入，仅作参考与组件复用来源，**不作为本试点固件的构建根**。
-- **本目录**：试点自有脚本，不修改上游 `components/bsp` 与 `main` 的契约。需要改固件时，从 `upstream/main` 另开 `feature/*` 分支。
+- **Repository root**: the official FoloToy `main` baseline (MIT), the firmware source of truth.
+- **`vendor/passport-os/`**: full source of a community downstream fork (MIT), brought in as a subtree for reference and component reuse only; it is **not the build root** of this pilot firmware.
+- **This directory**: pilot-specific scripts that do not modify the contracts of upstream `components/bsp` or `main`. For firmware changes, open a new `feature/*` branch from `upstream/main`.

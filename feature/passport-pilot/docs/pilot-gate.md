@@ -1,192 +1,196 @@
-# AI Passport 5 台样机试点门控 v1
+<p align="right">
+  <a href="pilot-gate.zh_CN.md">简体中文</a> · <strong>English</strong>
+</p>
 
-> **状态：** v1 · 2026-12-18
-> **Owner：** Peter
-> **分支：** `feature/passport-pilot`
-> **前提：** 固件已开源、硬件可外购；短板不在"能不能刷机"，而在**有没有人愿意付钱、愿不愿意戴出去、能不能合规交付**。
-> **关联：** [event-schema.md](./event-schema.md) · `01-验收清单.md` · `02-分支与刷机SOP.md`
+# AI Passport Five-Device Pilot Gate v1
 
----
-
-## 1. 一句话
-
-**用 5 台样机验证：贴牌身份卡能不能让人付钱、愿意戴出去，并且碰一碰交换稳定到可以复购。** 不验证"我们能刷多少种玩法"。
+> **Status:** v1 · 2026-12-18
+> **Owner:** Peter
+> **Branch:** `feature/passport-pilot`
+> **Premise:** The firmware is open source and hardware can be purchased; the gap is not "can we flash it" but **whether anyone will pay, wear it in public, and accept compliant delivery**.
+> **Related:** [event-schema.md](./event-schema.md) · `01-acceptance-checklist.md` · `02-branch-and-flashing-sop.md`
 
 ---
 
-## 2. 试点 SKU
+## 1. In one sentence
 
-| SKU | 卖什么 | 目标客户（先具体后抽象） | 本期角色 |
-|-----|--------|--------------------------|----------|
-| **AI Passport 贴牌身份卡** | 出厂身份卡 + 自有品牌配置页 + 碰一碰交换短 ID/URL | 1 个活动主办方、1 个 HR 团队、1 个极客社群 —— 各 1 触点即可 | **主战场 · P0** |
-| **自有品牌配置页**（副实验） | 浏览器/PWA 改头像、昵称、介绍与 NFC 内容 | 同上 3 个触点内嵌试用 | **副实验 · P2 · 创始人每周 ≤4h** |
-| **体感互动玩法** | Motion 版摇一摇抽签 / 体感手柄现场互动 | 活动主办方单独问价时才响应 | **仅当主动询价，不主动 BD** |
-
-**不出现在报价单与首单合同：** 任何尚未上线的产品线叙事、任何区块链/数字资产话术、任何"全生态一套"的打包承诺。
+**Use five devices to validate whether a white-label identity card can make people pay, wear it in public, and keep tap-to-exchange stable enough to repurchase.** Not "how many play modes we can flash".
 
 ---
 
-## 3. 与技术验收的边界
+## 2. Pilot SKUs
 
-| 文档 | 回答的问题 |
-|------|------------|
-| `01-验收清单.md` | 5 台机器能不能跑通、刷机能不能恢复 |
-| **本文** | 5 台机器交给谁、收多少钱、什么条件下继续或停 |
+| SKU | What is sold | Target customer (concrete first, abstract later) | Role in this phase |
+|-----|--------------|--------------------------------------------------|--------------------|
+| **AI Passport white-label identity card** | Factory identity card + own-brand config page + tap-to-exchange short ID/URL | 1 event organizer, 1 HR team, 1 geek community — one touchpoint each is enough | **Main battlefield · P0** |
+| **Own-brand config page** (side experiment) | Browser/PWA to edit avatar, nickname, bio, and NFC content | Embedded trial within the same 3 touchpoints | **Side experiment · P2 · founder ≤4h/week** |
+| **Motion interaction play** | Motion-edition shake-to-draw / motion-controller on-site interaction | Respond only when an event organizer asks for a quote | **Only on inbound inquiry; no proactive BD** |
 
-**分工：** 技术清单说"能跑"；本文说"有人买"。
-
-**共享不变项（试点期）：**
-
-- 唯一对外主 SKU = AI Passport 贴牌身份卡
-- 5 台设备、1 个 `feature/*` 分支，不新开仓、不新开微服务
-- NFC 只写短 ID / URL，不写简历、头像原图、人才画像
-- 不承诺自研硬件；品牌与外观授权未谈妥前不挂自有商标销售
-
-**本文新增约束：**
-
-- 必须有**定金 / 预购 / 试点费**信号，不能只有 Demo 与 smoke 绿
-- 每周**客户触达** KPI 优先于**新功能** KPI
-- 新功能立项默认拒，除非挡已付定金客户交付
+**Never on quotes or first contracts:** any unlaunched product-line narrative, any blockchain/digital-asset wording, any "one ecosystem bundle" promise.
 
 ---
 
-## 4. 要验证的商业问题（不是功能清单）
+## 3. Boundary with technical acceptance
 
-### 4.1 主 SKU
+| Document | Question it answers |
+|----------|--------------------|
+| `01-acceptance-checklist.md` | Can the five devices run, and can flashing be recovered? |
+| **This document** | Who gets the five devices, how much they pay, and under what conditions we continue or stop |
 
-1. 谁愿意为「会亮的电子名片 + 碰一碰交换」付多少钱？（整机 / 贴牌服务 / 玩法定制，三选一先假设）
-2. 交换失败一次是否摧毁推荐意愿？（NFC 与 BLE 稳定性 = 复购前提）
-3. 种子用户原话能否成为下一批获客素材？（需录音/VOC，不是我们写的文案）
-4. 活动方是否愿意为「现场互动节点」单独付费？（先问价，不先开发）
+**Division of labor:** the technical checklist says "it runs"; this document says "someone buys".
 
-### 4.2 副实验（配置页）
+**Shared invariants (pilot phase):**
 
-1. 谁愿意把头像和昵称同步到一个非官方配置页？（隐私边界是否可接受）
-2. 「手机改完直接生效」是否比用三键敲字明显省事？
-3. 是否有人愿意付象征性费用（≥99 元/次贴牌配置或单次试点费）？
+- The only external main SKU = AI Passport white-label identity card
+- Five devices, one `feature/*` branch; no new repos, no new microservices
+- NFC stores only short ID / URL — never resumes, original avatar images, or talent profiles
+- No commitment to in-house hardware; do not sell under our own trademark before brand and appearance licensing is settled
 
----
+**Additional constraints in this document:**
 
-## 5. 成功指标
-
-### 5.1 主 SKU · 必达 / 期望 / 失败
-
-| 指标 | 失败 | 期望 | 必达（继续小批） |
-|------|------|------|------------------|
-| **定金 / 预购 / 试点费** | 0–1 人 | 2–3 人 | **≥5 人** |
-| **真实佩戴使用** | <5 人 | 5–7 人 | **≥8 人**（5 台轮转），且 **≥40% 周活** |
-| **可复述推荐语（用户原话）** | 0 条 | 1–2 条 | **≥3 条** |
-| **单位经济粗算** | 卖一台亏一台且无战略理由 | 接近打平 | BOM + 刷机人工 + 合规有明确路径至可接受毛利 |
-| **Demo 可重复** | 现场失败率 >50% | 稳定 1 条路径 | **连续 3 次演示同一碰一碰路径成功** |
-
-### 5.2 副实验（配置页）
-
-| 指标 | 继续试用 | 升格讨论 | 暂停 feature |
-|------|----------|----------|--------------|
-| 完成「改资料 → 刷入 → 碰一碰」人数 | ≥5 | ≥8 | <3 |
-| 付费 / LOI | 0 | 1 | 0 且无人愿二访 |
-| 「同步失败 / 字库缺字」样本 | — | ≥3 条（用于改 UI 与字体） | — |
-
-### 5.3 团队过程指标（防"伪验证"）
-
-| 每周 | 创始人 | 说明 |
-|------|--------|------|
-| 客户对话 | **≥3 次** | 电话 / 面谈 / 活动现场跟场 |
-| 新功能立项 | **0** | 除非挡已付定金客户交付 |
-| 新仓库 / 新微服务 | **0** | 本试点只在 `feature/passport-pilot` 分支内 |
+- There must be a **deposit / pre-order / pilot fee** signal; a demo and green smoke tests are not enough
+- Weekly **customer outreach** KPI takes priority over **new feature** KPI
+- New feature proposals are rejected by default unless they block delivery to a deposit-paying customer
 
 ---
 
-## 6. 节奏与 Exit 条件
+## 4. Commercial questions to validate (not a feature list)
 
-### 6.1 D1–D7 · 客户定义 + 稳定 Demo（对应原计划 Phase 0）
+### 4.1 Main SKU
 
-| 动作 | 产出 | Owner |
-|------|------|-------|
-| 列 **10 个具体**触达对象（人/店/群名） | 名单 + 触达方式 | Peter |
-| 主 SKU **一页纸**（谁/痛/卖什么/不承诺什么） | 对外单页 | Peter |
-| **3 场**付费意向访谈（可早于完美 Demo） | 笔记：价格、必买/不买 | Peter |
-| 稳定 **1 条**碰一碰 Demo 路径 | 录屏 ≤3min | 我 + Peter |
-| 5 台编号与角色分配（金机/UI/联网/NFC/耐久） | `01-验收清单.md` | 我 |
+1. Who will pay how much for a "lit electronic business card + tap-to-exchange"? (Whole device / white-label service / custom play — pick one assumption first)
+2. Does one failed exchange destroy willingness to recommend? (NFC and BLE stability = prerequisite for repurchase)
+3. Can seed users' own words become acquisition material for the next batch? (Needs recordings/VOC, not copy written by us)
+4. Are event organizers willing to pay separately for an "on-site interaction node"? (Ask for a price first; don't build first)
 
-**Exit：** 有名单、有定价假设、有录屏 —— **无则不得进入收定金。**
+### 4.2 Side experiment (config page)
 
-### 6.2 W2–W3 · 定金验证
-
-| 动作 | 产出 |
-|------|------|
-| 开放定金 / 预购（表单 / 有赞 / 对公皆可） | 目标 10 份意向，**≥5 份实付定金** |
-| 活动社群 / HR 触点 **2 场**小范围演示 | 签到表 + 反馈 |
-| 配置页：锁定 **5 人**封闭名单 | 书面同意试用范围 |
-
-**Exit：** 定金 <3 → **改定价或改客户群**，不加强研发。
-
-### 6.3 W4–W6 · 种子交付
-
-| 动作 | 产出 |
-|------|------|
-| 5 台设备轮转给 **8–10 人**（签收 + 问题清单） | VOC 表 |
-| **每周**回访（电话 15min） | 推荐语原话 + 失败复现 |
-| 只修**挡使用**的 bug / 联调 | 事件日志按 `event-schema.md` 记录 |
-| 合规并行：EIRP 实测、SRRC 判定、电芯与适配器认证询价 | 书面判定结论 |
-
-### 6.4 W7–W10 · 决策门
-
-| 决策 | 条件 |
-|------|------|
-| **继续小批** | 主 SKU 必达表 ≥4/5 项达标，且品牌授权路径明确 |
-| **Pivot** | 有付费信号但场景错（改客户群，或把体感互动换成主卖点） |
-| **缩配置页** | 副实验无 LOI；仅保留 1 个活动方洽谈 |
-| **停外部销售** | 合规判定未过；只做内部试点 |
-
-**产出：** 1 页复盘 memo + 是否进入自研硬件或正式贴牌的结论。
+1. Who is willing to sync avatar and nickname to a non-official config page? (Is the privacy boundary acceptable?)
+2. Is "edit on phone and take effect immediately" clearly easier than typing with three keys?
+3. Is anyone willing to pay a symbolic fee (≥99 CNY per white-label config or a one-off pilot fee)?
 
 ---
 
-## 7. RACI（商业动作）
+## 5. Success metrics
 
-| 事项 | Peter | 嘟嘟 | 志杰 | 后端 |
-|------|:-----:|:----:|:----:|:----:|
-| 客户名单与访谈 | **R/A** | I | — | C |
-| 定价 / 定金 / 合同 | **R/A** | I | — | C |
-| Demo 稳定与 5 台交付 | A | **R** | C | I |
-| 配置页 UI 与头像素材 | I | C | **R** | I |
-| 事件 schema 与验收文档 | I | **R** | I | C |
-| 真实 API / 身份数据对接 | A | C | I | **R** |
-| 合规判定与授权邮件 | **R/A** | C | I | I |
-| 新功能 / 新仓 | **A**（默认 **拒**） | C | C | C |
+### 5.1 Main SKU · Must-hit / Expected / Failure
 
----
+| Metric | Failure | Expected | Must-hit (continue small batch) |
+|--------|---------|----------|---------------------------------|
+| **Deposit / pre-order / pilot fee** | 0–1 people | 2–3 people | **≥5 people** |
+| **Real wearing in use** | <5 people | 5–7 people | **≥8 people** (rotating 5 devices), with **≥40% weekly active** |
+| **Repeatable recommendation quotes (user's own words)** | 0 | 1–2 | **≥3** |
+| **Rough unit economics** | Losing money on every unit with no strategic reason | Near break-even | BOM + flashing labor + compliance has a clear path to acceptable gross margin |
+| **Repeatable demo** | On-site failure rate >50% | One stable path | **Three consecutive successful demos of the same tap-to-exchange path** |
 
-## 8. 禁止清单（试点期）
+### 5.2 Side experiment (config page)
 
-- 无付费信号开**公测 / 电商上架 / 投放**
-- 用 **smoke 绿 / 编译通过 / 刷机成功** 替代 **定金**
-- 在报价单加入任何未上线产品线或"全生态一套"
-- **并行** 3 个以上 SKU 的市场试点
-- 为试点招 C 端运营或加人力
-- **新开仓库 / 新开微服务**（本试点只在 `feature/passport-pilot`）
-- 把简历、头像原图、人才画像写进 NTAG213 或事件 payload
-- 在品牌授权谈妥前，用 FoloToy 商标/名称对外销售贴牌设备
-- 合规判定未出前，把样机当商品发货
+| Metric | Continue trial | Escalation discussion | Pause feature |
+|--------|----------------|-----------------------|---------------|
+| People completing "edit profile → flash → tap" | ≥5 | ≥8 | <3 |
+| Payment / LOI | 0 | 1 | 0 with nobody willing to return |
+| Samples of "sync failure / missing glyphs" | — | ≥3 (for UI and font fixes) | — |
 
----
+### 5.3 Team process metrics (prevent "pseudo-validation")
 
-## 9. 每周 15 分钟站会（建议）
-
-只问四个问题：
-
-1. 本周和几个**真实买家**说过话？
-2. 定金 / LOI **累计**多少？
-3. 挡**已付钱客户**的问题是什么？（只讨论这些技术项）
-4. 下周**不做什么**？（写一条）
+| Weekly | Founder | Notes |
+|--------|---------|-------|
+| Customer conversations | **≥3** | Phone call / meeting / on-site event follow-along |
+| New feature proposals | **0** | Unless they block delivery to a deposit-paying customer |
+| New repos / new microservices | **0** | This pilot stays within the `feature/passport-pilot` branch |
 
 ---
 
-## 10. 版本历史
+## 6. Cadence and exit conditions
 
-| 版本 | 日期 | 变更 |
-|------|------|------|
-| v1 | 2026-12-18 | 从内部 90 天商业验证计划改写为 AI Passport 5 台样机语境；品牌词全量替换；新增 NFC 隐私红线与合规门控 |
+### 6.1 D1–D7 · Customer definition + stable demo (corresponds to former Phase 0)
 
-*以**付钱或 LOI** 为唯一硬指标；工程为交付服务，不为愿景加仓。*
+| Action | Output | Owner |
+|--------|--------|-------|
+| List **10 concrete** outreach targets (person/shop/group name) | List + outreach method | Peter |
+| Main SKU **one-pager** (who/pain/what we sell/what we don't promise) | External one-pager | Peter |
+| **3** paid-intent interviews (may precede a perfect demo) | Notes: price, must-buy / won't-buy | Peter |
+| One stable **tap-to-exchange** demo path | Screen recording ≤3 min | Me + Peter |
+| Number five devices and assign roles (golden/UI/network/NFC/durability) | `01-acceptance-checklist.md` | Me |
+
+**Exit:** there is a list, a pricing hypothesis, and a recording — **without them, do not collect deposits.**
+
+### 6.2 W2–W3 · Deposit validation
+
+| Action | Output |
+|--------|--------|
+| Open deposits / pre-orders (form / Youzan / corporate transfer all fine) | Target 10 expressions of interest, **≥5 paid deposits** |
+| **2** small demos at event communities / HR touchpoints | Sign-in sheet + feedback |
+| Config page: lock a closed list of **5 people** | Written consent to trial scope |
+
+**Exit:** deposits <3 → **change pricing or change customer segment**, do not add R&D.
+
+### 6.3 W4–W6 · Seed delivery
+
+| Action | Output |
+|--------|--------|
+| Rotate five devices among **8–10 people** (sign-off + issue list) | VOC table |
+| **Weekly** follow-up call (15 min) | Verbatim recommendation quotes + failure reproductions |
+| Fix only bugs / integration issues that **block use** | Event logs recorded per `event-schema.md` |
+| Compliance in parallel: EIRP measurement, SRRC determination, cell and adapter certification quotes | Written determination |
+
+### 6.4 W7–W10 · Decision gate
+
+| Decision | Condition |
+|----------|-----------|
+| **Continue small batch** | Main SKU must-hit table ≥4/5 achieved, and brand licensing path is clear |
+| **Pivot** | Paid signal exists but the scenario is wrong (change customer segment or swap motion interaction in as main selling point) |
+| **Shrink config page** | Side experiment has no LOI; keep only one organizer conversation |
+| **Stop external sales** | Compliance determination failed; internal pilot only |
+
+**Output:** one-page retrospective memo + conclusion on whether to enter in-house hardware or formal white-label.
+
+---
+
+## 7. RACI (commercial actions)
+
+| Item | Peter | Dudu | Zhijie | Backend |
+|------|:-----:|:----:|:------:|:-------:|
+| Customer list and interviews | **R/A** | I | — | C |
+| Pricing / deposit / contracts | **R/A** | I | — | C |
+| Demo stability and five-device delivery | A | **R** | C | I |
+| Config page UI and avatar assets | I | C | **R** | I |
+| Event schema and acceptance docs | I | **R** | I | C |
+| Real API / identity data integration | A | C | I | **R** |
+| Compliance determination and licensing emails | **R/A** | C | I | I |
+| New features / new repos | **A** (default **reject**) | C | C | C |
+
+---
+
+## 8. Prohibitions (pilot phase)
+
+- Open **public beta / e-commerce listing / ads** without a paid signal
+- Substitute **green smoke tests / build passing / flashing success** for **deposits**
+- Add any unlaunched product line or "one ecosystem bundle" to quotes
+- Run market pilots for **more than 3 SKUs in parallel**
+- Hire consumer operations staff or add headcount for the pilot
+- **Open new repos / new microservices** (this pilot stays in `feature/passport-pilot`)
+- Write resumes, original avatar images, or talent profiles into NTAG213 or event payloads
+- Sell white-label devices under the FoloToy trademark/name before brand licensing is settled
+- Ship samples as merchandise before compliance determination is issued
+
+---
+
+## 9. Weekly 15-minute standup (suggested)
+
+Ask only four questions:
+
+1. How many **real buyers** did you talk to this week?
+2. How many deposits / LOIs **cumulatively**?
+3. What is blocking **customers who already paid**? (Discuss only these technical items)
+4. What are we **not doing** next week? (Write one item)
+
+---
+
+## 10. Version history
+
+| Version | Date | Change |
+|---------|------|--------|
+| v1 | 2026-12-18 | Rewritten from the internal 90-day commercial validation plan to the AI Passport five-device pilot context; all brand terms replaced; NFC privacy red lines and compliance gates added |
+
+*Money paid or an LOI is the only hard metric; engineering serves delivery, not the vision.*

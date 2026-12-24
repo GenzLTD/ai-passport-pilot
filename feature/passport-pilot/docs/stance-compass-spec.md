@@ -1,64 +1,69 @@
-# 立场罗盘（Stance Compass）玩法规格 v0.1.0
+<p align="right">
+  <a href="stance-compass-spec.zh_CN.md">简体中文</a> · <strong>English</strong>
+</p>
 
-> **状态：** Draft · 供 A1 身份持久化研讨与成员评审
-> **分支：** `feature/passport-pilot`
-> **定位：** AI Passport 第一个**原创**玩法，跳出 Iamgeek 式「静态标签共识打分」框架
-> **核心一句话：** 不比「我是谁」，比「此刻我们对同一问题怎么想」——碰一碰，给话题，不给评判。
+# Stance Compass Play Spec v0.1.0
 
----
-
-## 0. 设计动因与边界
-
-| 维度 | Iamgeek 式共识（现 `identity-consensus` 骨架） | 立场罗盘（本规格） |
-|------|-----------------------------------------------|-------------------|
-| 比较对象 | 静态 value/interest 标签档案 | 对**当下同一道题**的立场 |
-| 输出 | `SCORE / TRUST / VISIBLE LAYER` 数字 | 「一致 / 分歧 / 互补」话题提示，不弹匹配度 |
-| 信任来源 | 服务端长期互动、协作、时长 | 物理碰一碰 + 此刻共同作答 |
-| 数据驻留 | 中心数据库 | 设备本地，离线可玩 |
-| 硬件依托 | 弱（网页逻辑搬运） | 强（三键 + 小屏 + 物理碰一碰 + 随身在场） |
-
-**为什么原创：** 立场是**随时间/场景变化的动态状态**，不是身份档案。明天同一道题可能改选；不同场合同一组人碰一碰，结论不同。这是网页社交档案做不出的体验，也是工牌「在场、碰一碰、一次性」特性的自然产物。
-
-**明确不做：**
-- 不出现 `SCORE / TRUST / LAYER` 等 Iamgeek 词汇与 `+30` 基线；
-- 不引入账号、联网、服务端、新仓、新微服务；
-- 不写简历、头像原图、手机号、人才画像（继承 `event-schema.md` 隐私红线）。
+> **Status:** Draft · for A1 identity persistence discussion and member review
+> **Branch:** `feature/passport-pilot`
+> **Positioning:** AI Passport's first **original** play, moving beyond the Iamgeek-style "static tag consensus scoring" framework
+> **Core idea in one sentence:** Don't compare "who I am"; compare "how we think about the same question right now" — tap to meet, give a topic, no judgment.
 
 ---
 
-## 1. 页面流（Page Flow）
+## 0. Design motivation and boundaries
 
-四个页面，开机直入 `TODAY`（无 demo 菜单）。所有页面文案 ASCII，规避 Montserrat 缺中文字形。
+| Dimension | Iamgeek-style consensus (current `identity-consensus` skeleton) | Stance Compass (this spec) |
+|-----------|----------------------------------------------------------------|----------------------------|
+| Compared object | Static value/interest tag profile | Stance on **the same question right now** |
+| Output | `SCORE / TRUST / VISIBLE LAYER` numbers | "Aligned / different / complementary" topic prompt, no match score |
+| Source of trust | Long-term server-side interaction, collaboration, time | Physical tap + answering the same question right now |
+| Data residency | Central database | On-device, playable offline |
+| Hardware reliance | Weak (web logic ported over) | Strong (three keys + small screen + physical tap + carried presence) |
+
+**Why original:** a stance is a **dynamic state that changes with time and context**, not an identity profile. Tomorrow the same question may get a different answer; a different group of people tapping in a different setting yields a different result. This is an experience web social profiles cannot produce, and a natural product of the badge's "present, tap, one-off" characteristics.
+
+**Explicitly out of scope:**
+
+- No Iamgeek vocabulary such as `SCORE / TRUST / LAYER` and no `+30` baseline;
+- No accounts, networking, server, new repo, or new microservice;
+- No resumes, original avatar images, phone numbers, or talent profiles (inherits the privacy red lines of `event-schema.md`).
+
+---
+
+## 1. Page flow
+
+Four pages; boot directly into `TODAY` (no demo menu). All page copy is ASCII to avoid missing Chinese glyphs in Montserrat.
 
 ```text
                     ┌─────────────────────┐
-                    │  TODAY  今日一问     │◀── OK 长按（任意页回今日）
-                    │  题干 + 3 个立场     │
+                    │  TODAY  daily Q     │◀── long-press OK (any page returns here)
+                    │  prompt + 3 stances │
                     └──────────┬──────────┘
-                       OK 短按 │ 选定立场
+                       short OK│ pick stance
                                ▼
                     ┌─────────────────────┐
-                    │  MY STANCE 我的立场  │
-                    │  已选 + 可改 + 提示碰 │
+                    │  MY STANCE          │
+                    │  picked + editable  │
                     └──────────┬──────────┘
-                       OK 短按 │ 碰一碰（tap）
+                       short OK│ tap a badge
                                ▼
                     ┌─────────────────────┐
-                    │  COMPASS 罗盘结果    │
-                    │  一致/分歧 + 话题词   │
+                    │  COMPASS result     │
+                    │  align/differ+topic │
                     └──────────┬──────────┘
-                       OK 短按 │ 翻看本次相遇列表
+                       short OK│ browse encounters
                                ▼
                     ┌─────────────────────┐
-                    │  ENCOUNTERS 今日相遇 │
-                    │  本地相遇记录（脱敏） │
+                    │  ENCOUNTERS today   │
+                    │  local, redacted    │
                     └─────────────────────┘
-        UP/DOWN：TODAY/MY STANCE/COMPASS/ENCOUNTERS 之间循环切页
+        UP/DOWN: cycle TODAY / MY STANCE / COMPASS / ENCOUNTERS
 ```
 
-### 1.1 各页面 ASCII 布局草案（240×320）
+### 1.1 ASCII layout drafts per page (240×320)
 
-`TODAY`（今日一问）：
+`TODAY` (daily question):
 
 ```text
 TODAY Q 07/30
@@ -74,7 +79,7 @@ UP/DN MOVE  OK PICK
 HOLD OK HOME
 ```
 
-`MY STANCE`（我的立场）：
+`MY STANCE`:
 
 ```text
 MY STANCE
@@ -88,7 +93,7 @@ HOLD NEAR / PRESS OK
 OK TAP   HOLD OK HOME
 ```
 
-`COMPASS`（罗盘结果，碰一碰后）：
+`COMPASS` (after a tap):
 
 ```text
 COMPASS  PEER a1b2
@@ -103,7 +108,7 @@ TOPIC: TRUST & TOOLS
 OK MORE  HOLD OK HOME
 ```
 
-`ENCOUNTERS`（今日相遇）：
+`ENCOUNTERS` (today's encounters):
 
 ```text
 TODAY  3 TAPS
@@ -116,30 +121,30 @@ LOCAL ONLY / NO UPLOAD
 HOLD OK HOME
 ```
 
-> 结果页只给「一致 / 分歧 / 互补」与一个话题词，**不给分数**。分歧被视为价值（破冰），不是低匹配。
+> The result page shows only "aligned / different / complementary" plus one topic word, **no score**. Different views are treated as value (icebreaker), not low match.
 
 ---
 
-## 2. 按键映射
+## 2. Key mapping
 
-沿用 `main/main.c` 的队列分发与 `key_guard` 防抖机制；按键回调只入队、不碰 LVGL；处理函数在 `bsp_lvgl_lock()` 内执行。
+Reuse the queue dispatch and `key_guard` debounce mechanism in `main/main.c`; key callbacks only enqueue and never touch LVGL; handlers run inside `bsp_lvgl_lock()`.
 
-| 页面 | UP / DOWN | OK 短按 | OK 长按 |
-|------|-----------|---------|---------|
-| `TODAY` | 移动立场光标（A/B/C） | 确认立场 → `MY STANCE`，记 `passport.stance.expressed` | 回 `TODAY`（复位光标） |
-| `MY STANCE` | 移动立场光标（改选） | 改选并触发碰一碰 → `COMPASS` | 回 `TODAY` |
-| `COMPASS` | 切页 | 翻看 `ENCOUNTERS` | 回 `TODAY` |
-| `ENCOUNTERS` | 切页 / 滚动记录 | 无（或翻页） | 回 `TODAY` |
+| Page | UP / DOWN | OK short press | OK long press |
+|------|-----------|----------------|---------------|
+| `TODAY` | Move stance cursor (A/B/C) | Confirm stance → `MY STANCE`, record `passport.stance.expressed` | Back to `TODAY` (reset cursor) |
+| `MY STANCE` | Move stance cursor (change pick) | Change pick and trigger tap → `COMPASS` | Back to `TODAY` |
+| `COMPASS` | Switch page | Browse `ENCOUNTERS` | Back to `TODAY` |
+| `ENCOUNTERS` | Switch page / scroll log | None (or page) | Back to `TODAY` |
 
-**非阻塞约定：** 碰一碰（真实 NFC/BLE 读写或 mock）不得在 `identity_app_on_key()` 里同步阻塞等待。OK 短按只置「发起一次 tap」状态并投递到 worker；结果通过队列/标志回到 LVGL 任务刷新页面。与 `device_link` 的 tick 驱动模式一致。
+**Non-blocking rule:** tap-to-exchange (real NFC/BLE read/write or mock) must not block synchronously inside `identity_app_on_key()`. A short OK press only sets a "start one tap" state and posts it to a worker; results come back to the LVGL task via queue/flag to refresh the page. This matches the tick-driven mode of `device_link`.
 
 ---
 
-## 3. 数据结构（纯 C99，可主机单测）
+## 3. Data structures (pure C99, host-testable)
 
-新建 `components/stance/`（不依赖 ESP-IDF / LVGL），与 `components/consensus` 同级，遵循「可测试逻辑与 UI 分离」基线规则。
+Add `components/stance/` (no ESP-IDF / LVGL dependency), sibling to `components/consensus`, following the "testable logic separated from UI" baseline.
 
-### 3.1 题库与立场
+### 3.1 Question bank and stances
 
 ```c
 // components/stance/include/stance.h
@@ -147,10 +152,10 @@ HOLD OK HOME
 #include <stdbool.h>
 #include <stdint.h>
 
-#define STANCE_QUESTION_MAX    64u   // 单题 ASCII 题干上限
+#define STANCE_QUESTION_MAX    64u   // max ASCII prompt length
 #define STANCE_OPTION_COUNT    3u    // A / B / C
-#define STANCE_DAY_COUNT       30u   // 内置 30 天题库轮转
-#define STANCE_ENCOUNTER_MAX   16u   // 本地今日相遇环形缓冲容量
+#define STANCE_DAY_COUNT       30u   // built-in 30-day question rotation
+#define STANCE_ENCOUNTER_MAX   16u   // local ring buffer capacity for today's encounters
 
 typedef enum {
     STANCE_A = 0,
@@ -160,16 +165,16 @@ typedef enum {
 } stance_choice_t;
 
 typedef enum {
-    STANCE_RELATION_ALIGN    = 0,  // 一致：同立场
-    STANCE_RELATION_DIVERGE  = 1,  // 分歧：不同立场，可聊
-    STANCE_RELATION_COMPLEMENT = 2,// 互补：一方 C（视情况）等预留语义
+    STANCE_RELATION_ALIGN    = 0,  // aligned: same stance
+    STANCE_RELATION_DIVERGE  = 1,  // different: different stance, good to talk
+    STANCE_RELATION_COMPLEMENT = 2,// complementary: reserved, e.g. one side picked C (depends)
 } stance_relation_t;
 
 typedef struct {
-    uint16_t        question_id;                 // 0..29，或按日期取模
-    char            text[STANCE_QUESTION_MAX];   // ASCII 题干
-    char            opt[STANCE_OPTION_COUNT][24];// A/B/C 短标签
-    const char     *topic;                       // 分歧时的引导话题词
+    uint16_t        question_id;                 // 0..29, or date modulo
+    char            text[STANCE_QUESTION_MAX];   // ASCII prompt
+    char            opt[STANCE_OPTION_COUNT][24];// A/B/C short labels
+    const char     *topic;                       // guiding topic word on divergence
 } stance_question_t;
 
 typedef struct {
@@ -178,28 +183,28 @@ typedef struct {
 } stance_answer_t;
 ```
 
-### 3.2 相遇记录（本地持久化候选）
+### 3.2 Encounter log (local persistence candidate)
 
 ```c
 typedef struct {
-    uint32_t        seq;              // 当日递增序号
+    uint32_t        seq;              // daily incrementing sequence
     uint16_t        question_id;
     stance_choice_t self_choice;
     stance_choice_t peer_choice;
-    uint32_t        peer_short_id;    // 4 字节短 ID，禁止姓名/手机号
+    uint32_t        peer_short_id;    // 4-byte short ID; never names/phone numbers
     stance_relation_t relation;
-    uint32_t        ts_min;           // 开机以来的分钟数（无 RTC 时的相对时间）
+    uint32_t        ts_min;           // minutes since boot (relative time without RTC)
 } stance_encounter_t;
 
 typedef struct {
-    stance_answer_t    today_answer;               // 我今天对当前题的立场
-    stance_encounter_t log[STANCE_ENCOUNTER_MAX];  // 环形缓冲
+    stance_answer_t    today_answer;               // my stance on the current question today
+    stance_encounter_t log[STANCE_ENCOUNTER_MAX];  // ring buffer
     uint8_t            head;
     uint8_t            count;
 } stance_state_t;
 ```
 
-### 3.3 纯函数接口
+### 3.3 Pure function interface
 
 ```c
 const stance_question_t *stance_question_by_day(uint16_t day_index);
@@ -209,67 +214,67 @@ void                     stance_log_push(stance_state_t *st, const stance_encoun
 uint8_t                  stance_log_count(const stance_state_t *st);
 ```
 
-> `stance_compare()`、环形缓冲、题库索引全部可在主机 gcc 单测，仿 `tests/test_device_link_*.c` 风格纳入 `tools/validate.sh --static`。
+> `stance_compare()`, the ring buffer, and question indexing can all be unit-tested with host gcc, following the `tests/test_device_link_*.c` style under `tools/validate.sh --static`.
 
-### 3.4 序列化与 144 字节预算
+### 3.4 Serialization and 144-byte budget
 
-碰一碰交换的是**紧凑二进制**（非 JSON），以适配 NTAG213 NDEF 约 144 字节与 BLE GATT 帧：
+A tap exchanges **compact binary** (not JSON) to fit the roughly 144-byte NTAG213 ND<|place_holder_mm_span_0442|> and BLE GATT frames:
 
-| 字段 | 字节 | 说明 |
-|------|------|------|
-| `magic/ver` | 1 | 协议版本 |
-| `question_id` | 2 | 题目 ID |
+| Field | Bytes | Notes |
+|-------|-------|-------|-------|
+| `magic/version` | 1 | Protocol version |
+| `question_id` | 2 | Question ID |
 | `my_choice` | 1 | A/B/C |
-| `short_id` | 4 | 设备短 ID |
-| `crc16` | 2 | 完整性校验 |
-| **合计** | **10** | 远小于 144 B，留足扩展 |
+| `short_id` | 4 | Device short ID |
+| `crc16` | 2 | Integrity check |
+| **Total** | **10** | Well under 144 B, leaving room to extend |
 
-> 只交换「题号 + 立场 + 短 ID」，**不含自由文本、不含身份档案**。对方设备据此本地算出关系与话题词，双方各存各的记录。
+> Only "question ID + stance + short ID" is exchanged — **no free text, no identity profile**. The peer device computes the relation and topic word locally; each side keeps its own record.
 
 ---
 
-## 4. Mock → 真 NFC 的替换点
+## 4. Mock → real NFC replacement points
 
-与现 `identity_app.c` 的 `MOCK-NFC` 策略一致，分三阶段，替换点集中在一处。
+Consistent with the `MOCK-NFC` strategy of the current `identity_app.c`, split into three phases with replacement points concentrated in one place.
 
-| 阶段 | 碰一碰数据来源 | 替换点 | 验证目标 |
-|------|---------------|--------|----------|
-| **P1 Mock** | 3 个本地 mock peer，各自带 `question_id + choice + short_id` | `stance_link_request()` 返回 mock 帧 | 出题→选立场→碰一碰→对比→记录全闭环、UI 溢出 |
-| **P2 BLE（已具备）** | `device-link-v1` / `main/passport_link.c` 的 NimBLE GATT | 把 `stance_link_request()` 接到 `passport_link` 收发回调，复用 `components/device_link` 的 framer/session | 两台真机碰一碰、MTU/notify 实测 |
-| **P3 NFC（可选）** | NTAG213 NDEF 读/写短帧 | 替换 `stance_link_request()` 为 NTAG213 NDEF 读写实现 | 被动标签「贴一下」体验 |
+| Phase | Tap data source | Replacement point | Verification target |
+|-------|-----------------|-------------------|---------------------|
+| **P1 Mock** | 3 local mock peers each with `question_id + choice + short_id` | `stance_link_request()` returns mock frames | Full loop: question → stance → tap → compare → record; UI overflow |
+| **P2 BLE (available)** | NimBLE GATT from `device-link-v1` / `main/passport_link.c` | Wire `stance_link_request()` to `passport_link` send/receive callbacks, reusing `components/device_link` framer/session | Two real devices tapping; MTU/notify measured |
+| **P3 NFC (optional)** | NTAG213 NDEF read/write short frames | Replace `stance_link_request()` with NTAG213 NDEF read/write | Passive tag "sticker tap" experience |
 
-统一抽象（放 `main/stance_link.h`）：
+Unified abstraction (`main/stance_link.h`):
 
 ```c
-// 发起一次碰一碰：成功后 out_peer 填入对端广播的立场帧
+// Start one tap: on success out_peer is filled with the peer's broadcast stance frame
 esp_err_t stance_link_request(stance_wire_frame_t *out_peer);
 ```
 
-**关键设计：** 页面逻辑只认 `stance_wire_frame_t`，不关心它来自 mock、BLE 还是 NFC。因此 P1→P2→P3 只改 `stance_link.c` 一个文件，UI 与 `components/stance` 零改动。
+**Key design:** page logic only sees `stance_wire_frame_t` and does not care whether it comes from mock, BLE, or NFC. Therefore P1→P2→P3 only changes `stance_link.c`; UI and `components/stance` stay unchanged.
 
 ---
 
-## 5. 事件契约（对齐 `event-schema.md` v0.1.0）
+## 5. Event contract (aligned with `event-schema.md` v0.1.0)
 
-遵循「`event_type` 只增不删、payload 只加可选字段」向后兼容策略。复用既有 2 个 P0 事件，新增 2 个 P0 事件。信封不变，`trust.anchored=false`、`trust.anchor_ref=null`。
+Follow the backward-compatible policy: `event_type` only added, never removed; payload only appends optional fields. Reuse two existing P0 events and add two new P0 events. Envelope unchanged with `trust.anchored=false` and `trust.anchor_ref=null`.
 
-### 5.1 复用的既有事件
+### 5.1 Reused existing events
 
-| event_type | 在立场罗盘中的触发 |
-|------------|-------------------|
-| `passport.nfc.tapped` | 一次碰一碰发生（channel 可为 nfc 或 ble，payload 增可选 `channel`） |
-| `passport.identity.exchanged` | 双方互留短 ID 完成；`consent=true` 才记成功 |
+| event_type | Trigger in Stance Compass |
+|------------|---------------------------|
+| `passport.nfc.tapped` | One tap occurs (channel may be nfc or ble; payload adds optional `channel`) |
+| `passport.identity.exchanged` | Both sides exchange short IDs; record success only when `consent=true` |
 
-### 5.2 新增事件（追加到 §2.1 注册表）
+### 5.2 New events (append to §2.1 registry)
 
-| event_type | 来源 | 触发点 |
-|------------|------|--------|
-| `passport.stance.expressed` | 本机设备 | 用户在 `TODAY`/`MY STANCE` 确认对当前题的立场 |
-| `passport.stance.compared` | 读端设备 | 碰一碰后本地算出关系（一致/分歧/互补）并落一条相遇 |
+| event_type | Source | Trigger |
+|------------|--------|---------|
+| `passport.stance.expressed` | Local device | User confirms stance on the current question in `TODAY`/`MY STANCE` |
+| `passport.stance.compared` | Reader device | Local relation (aligned/different/complementary) computed after a tap and an encounter logged |
 
-### 5.3 Payload 示例
+### 5.3 Payload examples
 
-`passport.stance.expressed`：
+`passport.stance.expressed`:
 
 ```json
 {
@@ -280,7 +285,7 @@ esp_err_t stance_link_request(stance_wire_frame_t *out_peer);
 }
 ```
 
-`passport.stance.compared`：
+`passport.stance.compared`:
 
 ```json
 {
@@ -296,56 +301,56 @@ esp_err_t stance_link_request(stance_wire_frame_t *out_peer);
 }
 ```
 
-- `channel` 取值：`mock` / `ble` / `nfc`；`relation` 取值：`align` / `diverge` / `complement`。
-- **隐私红线：** `choice` 是限定选项 ID（A/B/C），不写自由文本；`to_badge` 为 4 字节短 ID；不写姓名/头像/手机号/画像。`consent=false` 记 `result:"declined"` 且不写对端立场。
+- `channel` values: `mock` / `ble` / `nfc`; `relation` values: `align` / `diverge` / `complement`.
+- **Privacy red lines:** `choice` is a bounded option ID (A/B/C), never free text; `to_badge` is a 4-byte short ID; no names/avatars/phone numbers/profiles. On `consent=false`, record `result:"declined"` and do not write the peer's stance.
 
 ---
 
-## 6. 与 A1 身份持久化方案的衔接（研讨重点）
+## 6. Relation to the A1 identity persistence plan (review focus)
 
-立场罗盘是**第一个真正需要本地持久化**的玩法，因此与 A1 强相关。下表列出 A1 必须覆盖的数据，供成员评审时一并拍板。
+Stance Compass is the **first play that truly needs local persistence**, so it is closely tied to A1. The table below lists data A1 must cover, for members to decide together during review.
 
-| 数据 | 是否需掉电保留 | 建议存储 | 与 A1 的关系 |
-|------|---------------|----------|-------------|
-| `today_answer`（当日立场） | 是（当天内重启不丢） | NVS blob | A1 身份状态的一部分 |
-| `encounters[]`（今日相遇） | 是（当天累计） | NVS blob + 环形缓冲 | A1 需提供「按日滚动/过期清理」策略 |
-| `short_id` / 身份短标识 | 是 | NVS（A1 双份 + CRC） | 直接复用 A1 的 A/B 防丢槽位 |
-| 题库与话题词 | 否（编译进固件常量） | `.rodata` | 不占 NVS |
-| 事件 JSONL | 是（样机复盘） | `docs/assets/events-*.jsonl` | 与 A1 分开，沿用 event-schema §4.1 |
+| Data | Must survive power loss | Suggested storage | Relation to A1 |
+|------|-------------------------|-------------------|----------------|
+| `today_answer` (today's stance) | Yes (survive same-day reboot) | NVS blob | Part of A1 identity state |
+| `encounters[]` (today's encounters) | Yes (same-day accumulation) | NVS blob + ring buffer | A1 must provide daily rollover/expiry cleanup policy |
+| `short_id` / short identity tag | Yes | NVS (A1 dual copy + CRC) | Directly reuse A1's A/B anti-loss slots |
+| Question bank and topic words | No (compiled constants) | `.rodata` | No NVS usage |
+| Event JSONL | Yes (pilot retrospective) | `docs/assets/events-*.jsonl` | Separate from A1, following event-schema §4.1 |
 
-**需要成员拍板的 A1 相关决策：**
+**A1-related decisions for members:**
 
-1. NVS 单槽容量与 A/B 双份校验策略（参考 AI-Passport-2077 的 96 KB×2 + checksum，但我们只需几 KB，如何裁剪？）。
-2. 「当日」的时间基准：无 RTC 时如何定义日切？（开机累计分钟？还是首次 BLE 同步时间？）
-3. `encounters[]` 满了或跨天后是覆盖、滚动还是清空？隐私上是否允许跨日留存？
-4. 事件 JSONL 与 A1 NVS 状态的边界：哪些进 NVS、哪些只做日志，避免双写不一致。
+1. NVS single-slot capacity and A/B dual-copy verification strategy (reference AI-Passport-2077's 96 KB×2 + checksum, but we only need a few KB — how to trim?).
+2. Time basis for "today": how to define day rollover without an RTC? (Minutes since boot? Or first BLE sync time?)
+3. When `encounters[]` is full or across days, overwrite, roll, or clear? Does privacy allow multi-day retention?
+4. Boundary between event JSONL and A1 NVS state: what goes into NVS vs logs only, to avoid dual-write inconsistency.
 
 ---
 
-## 7. 验收与门控映射
+## 7. Acceptance and gate mapping
 
-| pilot-gate 指标 | 立场罗盘如何支撑 |
-|-----------------|-----------------|
-| ≥5 定金 / 预购 | 玩法定价与传播材料（待商业侧） |
-| ≥8 人轮转使用 | 「每日一问」可每天换新题，重复可玩 |
-| ≥3 条可复述推荐语 | 「碰一下看今天立场一致吗」「分歧反而聊得起来」「攒今日相遇」 |
-| 连续 3 次碰一碰成功 | `COMPASS`→`ENCOUNTERS` 直接累计 tap 次数 |
+| pilot-gate metric | How Stance Compass supports it |
+|-------------------|-------------------------------|
+| ≥5 deposits / pre-orders | Play pricing and promo material (commercial side) |
+| ≥8 people rotating use | "Daily question" can rotate to a new question every day; replayable |
+| ≥3 repeatable recommendation quotes | "Tap to see if today's stances align", "different views start better conversations", "collect today's encounters" |
+| Three consecutive successful taps | `COMPASS`→`ENCOUNTERS` directly accumulates tap count |
 
-交付判定（沿用 `AGENTS.md`）：
+Delivery verdict (following `AGENTS.md`):
 
 ```text
 Build:        PASS / FAIL / NOT RUN
-Host tests:   PASS / FAIL / NOT RUN   # components/stance 纯函数单测
-Device tests: PASS / FAIL / NOT RUN   # 三键交互、240×320 溢出、真机碰一碰
-Unverified:   真机 NFC/BLE 射频表现、跨日持久化、中文字库
+Host tests:   PASS / FAIL / NOT RUN   # components/stance pure function unit tests
+Device tests: PASS / FAIL / NOT RUN   # three-key interaction, 240×320 overflow, real-device tap
+Unverified:   real NFC/BLE RF behavior, cross-day persistence, CJK font
 ```
 
 ---
 
-## 8. 版本历史
+## 8. Version history
 
-| 版本 | 日期 | 变更 |
-|------|------|------|
-| v0.1.0 | 2026-12-23 | 初稿：页面流、按键、纯 C 数据结构、mock→BLE→NFC 替换点、事件契约、A1 衔接与评审要点 |
+| Version | Date | Change |
+|---------|------|--------|
+| v0.1.0 | 2026-12-23 | Initial draft: page flow, keys, pure C data structures, mock→BLE→NFC replacement points, event contract, A1 relation and review points |
 
-*最后更新：2026-12-23 · 分支 `feature/passport-pilot` · 状态 Draft（待评审）*
+*Last updated: 2026-12-23 · branch `feature/passport-pilot` · status Draft (pending review)*
