@@ -6,6 +6,7 @@
 #include "bsp_pins.h"
 #include "identity_persistence.h"
 #include "identity_app.h"
+#include "device_cred.h"
 #include "key_guard.h"
 #include "lvgl.h"
 #include "esp_log.h"
@@ -88,6 +89,9 @@ void app_main(void) {
         ESP_LOGE(TAG, "身份持久化初始化失败: %s", esp_err_to_name(err));
         return;
     }
+
+    /* ADR 0017 D3 spike：P-256 设备凭证自测（不改变 line 协议，可整段移除）。 */
+    (void)device_cred_selftest();
 
     bsp_i2c_init();
     bsp_i2c_scan();

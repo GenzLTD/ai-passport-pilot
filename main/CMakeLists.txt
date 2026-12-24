@@ -18,7 +18,7 @@ idf_component_register(
          "ui_pixel_math.c"
          "lv_font_passport_cjk_16.c"
     INCLUDE_DIRS "."
-    REQUIRES bsp consensus identity_store esp_timer nvs_flash device_link bt
+    REQUIRES bsp consensus identity_store esp_timer nvs_flash device_link bt device_cred
 )
 
 target_compile_definitions(${COMPONENT_LIB} PRIVATE
