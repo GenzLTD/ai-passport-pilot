@@ -247,6 +247,10 @@ const char *dl_session_err_name(dl_err_t error)
         return "NONE";
     case DL_ERR_PROTO_UNSUPPORTED:
         return "PROTO_UNSUPPORTED";
+    case DL_ERR_MTU_TOO_SMALL:
+        return "MTU_TOO_SMALL";
+    case DL_ERR_FRAME_TOO_LARGE:
+        return "FRAME_TOO_LARGE";
     case DL_ERR_NOT_READY:
         return "NOT_READY";
     case DL_ERR_UNKNOWN_TYPE:
@@ -470,6 +474,7 @@ void dl_session_on_connected(dl_session_t *session, uint32_t now_ms)
     session->faults = 0;
     session->ping_missed = 0;
     session->seq = 0;
+    session->mtu_warned = false;
     session->hello_at_ms = now_ms;
     session->last_ping_ms = now_ms;
     session->display.valid = false;
@@ -493,8 +498,24 @@ void dl_session_handle_codec_error(dl_session_t *session, uint32_t now_ms)
     if (session == NULL) {
         return;
     }
-    send_err(session, DL_ERR_BAD_JSON);
+    send_err(session, DL_ERR_FRAME_TOO_LARGE);
     fault(session);
+}
+
+void dl_session_note_mtu(dl_session_t *session, uint16_t mtu, uint32_t now_ms)
+{
+    (void)now_ms;
+    if (session == NULL || session->mtu_warned) {
+        return;
+    }
+    if (session->state != DL_STATE_CONNECTED && session->state != DL_STATE_BOUND &&
+        session->state != DL_STATE_SHOWING) {
+        return;
+    }
+    if (mtu < DL_MIN_MTU) {
+        send_err(session, DL_ERR_MTU_TOO_SMALL);
+        session->mtu_warned = true;
+    }
 }
 
 void dl_session_handle_frame(dl_session_t *session, const char *frame, size_t len,

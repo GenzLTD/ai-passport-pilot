@@ -21,6 +21,7 @@ extern "C" {
 
 #define DL_PROTO_VERSION 1
 #define DL_MAX_FAULTS 3
+#define DL_MIN_MTU 64
 #define DL_HELLO_TIMEOUT_MS 10000u
 #define DL_PING_INTERVAL_MS 10000u
 #define DL_PING_MISS_LIMIT 3u
@@ -46,6 +47,8 @@ typedef enum {
 typedef enum {
     DL_ERR_NONE = 0,
     DL_ERR_PROTO_UNSUPPORTED,
+    DL_ERR_MTU_TOO_SMALL,
+    DL_ERR_FRAME_TOO_LARGE,
     DL_ERR_NOT_READY,
     DL_ERR_UNKNOWN_TYPE,
     DL_ERR_BAD_JSON,
@@ -87,6 +90,7 @@ typedef struct {
     uint32_t hello_at_ms;
     uint32_t last_ping_ms;
     uint32_t ping_missed;
+    bool mtu_warned;
     uint16_t seq;
 } dl_session_t;
 
@@ -107,8 +111,11 @@ void dl_session_handle_frame(dl_session_t *session,
                              size_t len,
                              uint32_t now_ms);
 
-/* 分帧器上报的协议错误（如 FRAME_TOO_LARGE） */
+/* 分帧器上报的协议错误（帧超长）：回 FRAME_TOO_LARGE */
 void dl_session_handle_codec_error(dl_session_t *session, uint32_t now_ms);
+
+/* MTU 协商结果；低于 64 时回 MTU_TOO_SMALL（每次连接只回一次） */
+void dl_session_note_mtu(dl_session_t *session, uint16_t mtu, uint32_t now_ms);
 
 /* 周期调用：hello 超时、保活、显示 TTL */
 void dl_session_tick(dl_session_t *session, uint32_t now_ms);

@@ -416,6 +416,32 @@ static void test_display_ttl(void)
                 dl_session_state_name(session.state));
 }
 
+static void test_err_codes(void)
+{
+    printf("[errors] FRAME_TOO_LARGE / MTU_TOO_SMALL\n");
+    dl_session_t session;
+    dl_framer_t framer;
+    outbox_t out;
+    setup(&session, &framer, &out);
+    dl_session_on_connected(&session, 1000);
+    feed_frame_vector(&session, &framer, "hello_basic", 1100);
+
+    dl_session_handle_codec_error(&session, 1200);
+    expect_true(strcmp(last_err_code(&out), "FRAME_TOO_LARGE") == 0,
+                "帧超长回 FRAME_TOO_LARGE", last_err_code(&out));
+
+    size_t before = out.count;
+    dl_session_note_mtu(&session, 23, 1300);
+    expect_true(out.count == before + 1 &&
+                strcmp(last_err_code(&out), "MTU_TOO_SMALL") == 0,
+                "MTU<64 回 MTU_TOO_SMALL", last_err_code(&out));
+
+    before = out.count;
+    dl_session_note_mtu(&session, 23, 1400);
+    dl_session_note_mtu(&session, 247, 1500);
+    expect_true(out.count == before, "MTU 告警只发一次", "");
+}
+
 static void test_invalid_payload(void)
 {
     printf("[validate] 越界内容被拒\n");
@@ -466,6 +492,8 @@ int main(void)
     test_display_ttl();
     printf("\n");
     test_invalid_payload();
+    printf("\n");
+    test_err_codes();
 
     printf("\n合计 %d 项检查，失败 %d 项\n", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;

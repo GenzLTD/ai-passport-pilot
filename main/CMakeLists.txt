@@ -1,3 +1,14 @@
+execute_process(
+    COMMAND git rev-parse --short HEAD
+    WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+    OUTPUT_VARIABLE PASSPORT_GIT_SHA
+    OUTPUT_STRIP_TRAILING_WHITESPACE
+    ERROR_QUIET
+)
+if(NOT PASSPORT_GIT_SHA)
+    set(PASSPORT_GIT_SHA "unknown")
+endif()
+
 idf_component_register(
     SRCS "main.c"
          "identity_app.c"
@@ -8,4 +19,8 @@ idf_component_register(
          "lv_font_passport_cjk_16.c"
     INCLUDE_DIRS "."
     REQUIRES bsp consensus identity_store esp_timer nvs_flash device_link bt
+)
+
+target_compile_definitions(${COMPONENT_LIB} PRIVATE
+    PASSPORT_LINK_FW_TAG="passport-pilot/${PASSPORT_GIT_SHA}"
 )

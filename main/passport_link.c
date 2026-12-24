@@ -8,6 +8,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
 #include "freertos/task.h"
+#include "nvs.h"
 
 #include "nimble/nimble_port.h"
 #include "nimble/nimble_port_freertos.h"
@@ -27,6 +28,9 @@
 #define LINK_MTU 247
 #define LINK_MAX_WRITE 512
 #define LINK_TICK_MS 1000
+
+#define CONFIG_NAMESPACE "passport_id"
+#define CONFIG_KEY_ENTRY_URL "entry_url"
 
 /* 小端字节序由 ble_uuid128_t 规定；与 dl_uuid_*_le 的一致性在启动时校验。 */
 static ble_uuid128_t s_svc_uuid = BLE_UUID128_INIT(0xbc, 0x39, 0x3f, 0x91, 0x17, 0xbf, 0x4f, 0x86,
@@ -54,6 +58,35 @@ static int gap_event(struct ble_gap_event *event, void *arg);
 static uint32_t now_ms(void)
 {
     return (uint32_t)(esp_timer_get_time() / 1000);
+}
+
+static void load_entry_url(char *out, size_t cap)
+{
+    out[0] = '\0';
+    nvs_handle_t handle;
+    if (nvs_open(CONFIG_NAMESPACE, NVS_READONLY, &handle) != ESP_OK) {
+        return;
+    }
+    size_t len = cap;
+    if (nvs_get_str(handle, CONFIG_KEY_ENTRY_URL, out, &len) != ESP_OK) {
+        out[0] = '\0';
+    }
+    nvs_close(handle);
+}
+
+static void short_id_suffix(const char *id, char out[5])
+{
+    const size_t len = strlen(id);
+    const size_t start = len > 4u ? len - 4u : 0u;
+    size_t n = 0;
+    for (size_t i = start; i < len && n < 4u; i++) {
+        char c = id[i];
+        if (c >= 'a' && c <= 'z') {
+            c = (char)(c - 'a' + 'A');
+        }
+        out[n++] = c;
+    }
+    out[n] = '\0';
 }
 
 /* ------------------------------------------------------------ 会话 → BLE */
@@ -290,6 +323,7 @@ static int gap_event(struct ble_gap_event *event, void *arg)
 
     case BLE_GAP_EVENT_MTU:
         ESP_LOGI(TAG, "mtu updated: %d", event->mtu.value);
+        dl_session_note_mtu(&s_session, event->mtu.value, now_ms());
         return 0;
 
     default:
@@ -344,13 +378,15 @@ esp_err_t passport_link_start(const char *short_id)
     memset(&s_cfg, 0, sizeof(s_cfg));
     snprintf(s_cfg.short_id, sizeof(s_cfg.short_id), "%s", short_id);
     snprintf(s_cfg.fw, sizeof(s_cfg.fw), "%s", PASSPORT_LINK_FW_TAG);
-    s_cfg.entry_url[0] = '\0';
+    load_entry_url(s_cfg.entry_url, sizeof(s_cfg.entry_url));
     s_cfg.screen_w = 240;
     s_cfg.screen_h = 320;
     s_cfg.keys = 3;
     s_cfg.psram = false;
 
-    snprintf(s_adv_name, sizeof(s_adv_name), "Passport-%.20s", s_cfg.short_id);
+    char suffix[5];
+    short_id_suffix(s_cfg.short_id, suffix);
+    snprintf(s_adv_name, sizeof(s_adv_name), "Passport-%s", suffix);
 
     dl_session_init(&s_session, &s_cfg, link_send, NULL);
     dl_framer_init(&s_framer, now_ms());
