@@ -1,17 +1,15 @@
 {
   "contract": "jobfair-checkin-v1",
-  "status": "implemented_pending_deployment",
+  "status": "implemented_deployed_pending_legal_review",
   "legal_review": "required",
-  "updated": "2026-12-21",
+  "updated": "2026-12-25",
   "scene": "docs/scenes/jobfair-passport.md",
   "scene_zh_CN": "docs/scenes/jobfair-passport.zh_CN.md",
   "notes": [
-    "No longer a skeleton: looma-zervi jobfair check-in routes, the jobfair_checkins table and its PG migration are implemented and tested.",
-    "Implemented on looma-zervi branch cursor/jobfair-check-in-99d5 at 72a7655; NOT yet deployed to 106.",
-    "Live 106 verified over SSH: api.szbolent.com serves looma-zervi f13d731 (gunicorn 127.0.0.1:5200, SQLite data/looma.db). Check-in routes return 404 and jobfair_checkins is absent.",
-    "Deploy target is a merge of 72a7655 with main (64d3967 / origin/main be8a1f8). Shipping the branch alone would roll 106 back past the admin console and views.",
-    "106 stores data in SQLite; on restart the schema loader creates jobfair_checkins and the partial unique index idempotently. PG migration scripts belong to the genzltd PG estate, not to this host.",
-    "Passport firmware is still Layer-0 (PASSPORT-defc) with MOCK NFC and a hardcoded short ID. Firmware secondary development is the remaining code-side gap.",
+    "looma-zervi jobfair check-in merged to main at 106d73a (2026-12-25) and deployed via deploy-106 (run 51710759885).",
+    "Live 106 verified 2026-12-25: POST /v1/jobfair/check-in/visitor with empty body returns 400 validation error (route is live); schema gate expects 81 tables.",
+    "ai-passport-pilot firmware 5a1e917 (2026-12-25) boots into ENTRY showing entry_url + NVS short_id and adds components/passport_card (pure C NDEF URI build/parse accepting only entry_url + short_id).",
+    "NTAG213 is passive with no MCU write API; tag provisioning is done by issuer tooling, not the firmware.",
     "Static short_id is a lookup key, not an authentication credential; it cannot resist tag cloning (NTAG 424 DNA would be a later layer).",
     "Legal review for account, consent, entrance notice and aggregate fields remains required before real-device use."
   ],
@@ -19,23 +17,42 @@
     "role": "middle_access_card",
     "holds_login_token": false,
     "holds_resume": false,
-    "ntag_allows": ["entry_url", "short_id"],
-    "ntag_forbids": ["token", "resume", "school", "major", "gender", "grade", "portrait"]
+    "ntag_allows": [
+      "entry_url",
+      "short_id"
+    ],
+    "ntag_forbids": [
+      "token",
+      "resume",
+      "school",
+      "major",
+      "gender",
+      "grade",
+      "portrait"
+    ]
   },
   "authorized_aggregate_fields": {
-    "fields": ["school", "major", "gender", "grade"],
+    "fields": [
+      "school",
+      "major",
+      "gender",
+      "grade"
+    ],
     "destination": "saas",
-    "requires": ["consent", "entrance_notice"],
+    "requires": [
+      "consent",
+      "entrance_notice"
+    ],
     "write_to_ntag": false
   },
   "saas_real_device": {
     "owner": "looma-zervi",
     "host": "https://api.szbolent.com",
     "live_verified": true,
-    "deployed_commit": "f13d731",
+    "deployed_commit": "106d73a",
     "service": "gunicorn 127.0.0.1:5200 behind Nginx",
-    "database": "SQLite (/home/ubuntu/looma/data/looma.db), 81 tables + 3 views, no jobfair_checkins yet",
-    "jobfair_routes_live": false
+    "database": "SQLite (/home/ubuntu/looma/data/looma.db), 81 tables + views",
+    "jobfair_routes_live": true
   },
   "local_later_services": {
     "owner": "zervi-rust",
@@ -45,9 +62,9 @@
   },
   "implementation": {
     "owner": "looma-zervi",
-    "branch": "cursor/jobfair-check-in-99d5",
-    "commit": "72a7655",
-    "verification": "jobfair suite 71 passed; schema gate PASS; 24 targeted visitor/binding tests",
+    "branch": "main",
+    "commit": "106d73a",
+    "verification": "looma CI Deploy (51710759902) + deploy-106 (51710759885) success; jobfair visitor/check-in tests included",
     "short_id": {
       "format": "^[A-Za-z0-9]{4,32}$ (4-hex compatible)",
       "role": "correlation handle / lookup key",
@@ -58,29 +75,51 @@
         "method": "POST",
         "path": "/v1/jobfair/check-in",
         "auth": "bearer",
-        "body": {"event_id": "required", "intent": "optional"},
+        "body": {
+          "event_id": "required",
+          "intent": "optional"
+        },
         "writes": "identity_type=jobseeker, user_id from token"
       },
       {
         "method": "POST",
         "path": "/v1/jobfair/check-in/visitor",
         "auth": "none",
-        "body": {"event_id": "required", "short_id": "required", "visitor_relation": "optional"},
+        "body": {
+          "event_id": "required",
+          "short_id": "required",
+          "visitor_relation": "optional"
+        },
         "writes": "identity_type=visitor, user_id=NULL"
       },
       {
         "method": "POST",
         "path": "/v1/jobfair/passport/bind",
         "auth": "bearer",
-        "body": {"short_id": "required", "event_id": "required"},
-        "returns": ["bound", "idempotent", "session_id", "bind_status", "superseded"]
+        "body": {
+          "short_id": "required",
+          "event_id": "required"
+        },
+        "returns": [
+          "bound",
+          "idempotent",
+          "session_id",
+          "bind_status",
+          "superseded"
+        ]
       },
       {
         "method": "POST",
         "path": "/v1/jobfair/passport/revoke",
         "auth": "bearer",
-        "body": {"event_id": "required", "short_id": "optional"},
-        "returns": ["revoked", "revoked_count"]
+        "body": {
+          "event_id": "required",
+          "short_id": "optional"
+        },
+        "returns": [
+          "revoked",
+          "revoked_count"
+        ]
       }
     ],
     "bind_session": {
@@ -93,7 +132,7 @@
       ]
     },
     "storage": {
-      "sqlite": "product_schema.sql (79 tables + 3 views on this branch), applied idempotently by schema_loader on startup",
+      "sqlite": "product_schema.sql (schema gate expects 81 tables on main); applied idempotently by schema_loader on startup",
       "pg": "backend/scripts/migrate_jobfair_checkins_pg.py (idempotent ADD COLUMN + partial unique index)"
     }
   },
@@ -104,8 +143,8 @@
     },
     {
       "id": "passport_show_entry_and_short_id",
-      "implemented_on_this_firmware": false,
-      "note": "Current pilot firmware still shows the Layer-0 identity card (PASSPORT-defc). NFC is MOCK and the short ID is hardcoded."
+      "implemented_on_this_firmware": true,
+      "note": "ai-passport-pilot 5a1e917 boots into PAGE_ENTRY showing entry_url + NVS short_id; components/passport_card parses/builds NDEF URI with only entry_url + short_id. NTAG213 writing is done by issuer tooling."
     },
     {
       "id": "open_entry",
@@ -124,44 +163,57 @@
     {
       "id": "check_in",
       "owner": "looma-zervi",
-      "status": "implemented_on_branch_72a7655",
-      "deployed_on_106": false,
+      "status": "implemented_on_main_106d73a",
+      "deployed_on_106": true,
       "method": "POST",
       "path": "/v1/jobfair/check-in",
       "auth": "bearer",
-      "body": {"event_id": "required", "intent": "optional"}
+      "body": {
+        "event_id": "required",
+        "intent": "optional"
+      }
     },
     {
       "id": "check_in_visitor",
       "owner": "looma-zervi",
-      "status": "implemented_on_branch_72a7655",
-      "deployed_on_106": false,
+      "status": "implemented_on_main_106d73a",
+      "deployed_on_106": true,
       "method": "POST",
       "path": "/v1/jobfair/check-in/visitor",
       "auth": "none",
-      "body": {"event_id": "required", "short_id": "required", "visitor_relation": "optional"},
+      "body": {
+        "event_id": "required",
+        "short_id": "required",
+        "visitor_relation": "optional"
+      },
       "note": "Anonymous arrival bookkeeping for walk-ins; short_id is the ai-passport identifier, no temporary code and no family group."
     },
     {
       "id": "bind_short_id",
       "owner": "looma-zervi",
-      "status": "implemented_on_branch_72a7655",
-      "deployed_on_106": false,
+      "status": "implemented_on_main_106d73a",
+      "deployed_on_106": true,
       "method": "POST",
       "path": "/v1/jobfair/passport/bind",
       "auth": "bearer",
-      "body": {"short_id": "required", "event_id": "required"},
+      "body": {
+        "short_id": "required",
+        "event_id": "required"
+      },
       "note": "First layer of the authorization bridge: one-time binding, old-session invalidation, revoke; see implementation.bind_session."
     },
     {
       "id": "revoke_session",
       "owner": "looma-zervi",
-      "status": "implemented_on_branch_72a7655",
-      "deployed_on_106": false,
+      "status": "implemented_on_main_106d73a",
+      "deployed_on_106": true,
       "method": "POST",
       "path": "/v1/jobfair/passport/revoke",
       "auth": "bearer",
-      "body": {"event_id": "required", "short_id": "optional"},
+      "body": {
+        "event_id": "required",
+        "short_id": "optional"
+      },
       "note": "Also triggered by event close for all active sessions in that event."
     },
     {
@@ -192,7 +244,10 @@
     {
       "id": "three_client_services",
       "owner": "zervi-rust",
-      "requires": ["consent", "event_membership_for_event_window"]
+      "requires": [
+        "consent",
+        "event_membership_for_event_window"
+      ]
     }
   ]
 }
