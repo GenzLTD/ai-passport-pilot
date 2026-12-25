@@ -129,6 +129,15 @@ run_static_checks() {
             -o "${test_dir}/test_identity_card_text"
         "${test_dir}/test_identity_card_text"
     fi
+    # Stance Compass: pure C, no IDF/LVGL dependency.
+    if [[ -f components/stance/src/stance.c ]]; then
+        "${CC:-cc}" -std=c11 -Wall -Wextra -Werror \
+            -Icomponents/stance/include \
+            tests/test_stance.c components/stance/src/stance.c \
+            components/stance/src/stance_store.c \
+            -o "${test_dir}/test_stance"
+        "${test_dir}/test_stance"
+    fi
     # device-link-v1 分帧器：纯 C，无 IDF/Arduino 依赖；向量由 tools/vectors2h.py 生成
     if [[ -f components/device_link/src/device_link_frame.c ]]; then
         mkdir -p "${test_dir}/include"
