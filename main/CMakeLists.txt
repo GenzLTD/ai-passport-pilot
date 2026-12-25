@@ -12,6 +12,7 @@ endif()
 idf_component_register(
     SRCS "main.c"
          "identity_app.c"
+         "identity_card_text.c"
          "identity_persistence.c"
          "passport_link.c"
          "ui_pixel.c"

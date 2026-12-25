@@ -120,6 +120,15 @@ run_static_checks() {
             -o "${test_dir}/test_passport_card"
         "${test_dir}/test_passport_card"
     fi
+    # Layer-0 identity card text: pure C, no IDF/LVGL dependency.
+    if [[ -f main/identity_card_text.c ]]; then
+        "${CC:-cc}" -std=c11 -Wall -Wextra -Werror \
+            -Imain -Icomponents/consensus/include \
+            tests/test_identity_card_text.c main/identity_card_text.c \
+            components/consensus/src/consensus.c \
+            -o "${test_dir}/test_identity_card_text"
+        "${test_dir}/test_identity_card_text"
+    fi
     # device-link-v1 分帧器：纯 C，无 IDF/Arduino 依赖；向量由 tools/vectors2h.py 生成
     if [[ -f components/device_link/src/device_link_frame.c ]]; then
         mkdir -p "${test_dir}/include"
