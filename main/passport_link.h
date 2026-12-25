@@ -22,6 +22,14 @@ extern "C" {
 #define PASSPORT_LINK_SHORT_ID "defc"
 #endif
 
+/* 入场入口 URL（NTAG213 写卡与屏幕显示共用）。
+ * 契约 contracts/jobfair-checkin-v1.json 未钉死具体签到页路径，
+ * 这里给出 looma-zervi 106 真机基址作为默认；发行前可由编译期
+ * -DPASSPORT_ENTRY_URL="https://..." 覆盖为最终签到入口。 */
+#ifndef PASSPORT_ENTRY_URL
+#define PASSPORT_ENTRY_URL "https://api.szbolent.com"
+#endif
+
 #ifndef PASSPORT_LINK_FW_TAG
 #define PASSPORT_LINK_FW_TAG "passport-pilot/device-link-v1"
 #endif

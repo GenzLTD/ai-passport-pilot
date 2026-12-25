@@ -1,17 +1,21 @@
-// main/identity_app.c — AI Passport first play: identity card + offline consensus.
+// main/identity_app.c — AI Passport jobfair middle-access card + offline consensus.
 //
-// Three screens (no demo menu):
-//   IDENTITY  - Layer 0 profile: short ID, name, value/interest tags
+// Four screens (no demo menu), boot straight into ENTRY:
+//   ENTRY     - middle access card: entry_url + NVS-persisted short_id (no token/resume)
+//   IDENTITY  - Layer 0 profile: short ID, value/interest tags
 //   MY TAGS   - 16 value tags, UP/DOWN moves cursor, OK toggles
 //   CONSENSUS - simulated NFC tap -> local consensus score and visible layer
 //
-// NFC hardware is NOT driven yet. OK on IDENTITY/CONSENSUS advances through a
-// small mock peer registry so the algorithm and UI can be validated on hardware
-// before the NTAG213 read/write path exists. Search MOCK-NFC for the swap point.
+// Hardware fact: NTAG213 is a passive NFC tag with no MCU-facing BSP API, so
+// firmware cannot write the tag. The ENTRY screen displays the exact two fields
+// (entry_url + short_id) that the provisioning side writes to NTAG213 NDEF; see
+// components/passport_card and docs/ntag-writing-spec.md. The MOCK peer registry
+// below is only the consensus-play demo and is not part of the check-in path.
 #include "identity_app.h"
 
 #include "consensus.h"
 #include "identity_persistence.h"
+#include "passport_card.h"
 #include "bsp_display.h"
 #include "bsp_button.h"
 #include "ui_pixel.h"
@@ -27,7 +31,8 @@ static const char *TAG = "identity_app";
 LV_FONT_DECLARE(lv_font_passport_cjk_16);
 
 typedef enum {
-    PAGE_IDENTITY = 0,
+    PAGE_ENTRY = 0,
+    PAGE_IDENTITY,
     PAGE_TAGS,
     PAGE_RESULT,
     PAGE_COUNT,
@@ -41,12 +46,12 @@ typedef struct {
 
 static lv_obj_t *s_screen[PAGE_COUNT];
 static lv_obj_t *s_label[PAGE_COUNT];
-static app_page_t s_page = PAGE_IDENTITY;
+static app_page_t s_page = PAGE_ENTRY;
 
 static lv_obj_t *s_screen_link;
 static lv_obj_t *s_label_link;
 static bool s_link_visible;
-static app_page_t s_page_before_link = PAGE_IDENTITY;
+static app_page_t s_page_before_link = PAGE_ENTRY;
 
 static consensus_profile_t s_self;
 static char s_short_id[IDENTITY_STORE_SHORT_ID_MAX + 1u] =
@@ -132,7 +137,13 @@ static lv_obj_t *make_screen(app_page_t page, const char *title) {
     lv_obj_t *panel = ui_pixel_panel_create(s_screen[page], 12, 54, 216, 208, UI_PAPER);
     s_label[page] = lv_label_create(panel);
     lv_obj_set_pos(s_label[page], 10, 10);
-    lv_obj_set_style_text_font(s_label[page], &lv_font_montserrat_14, 0);
+    if (page == PAGE_ENTRY) {
+        lv_obj_set_width(s_label[page], 196);
+        lv_label_set_long_mode(s_label[page], LV_LABEL_LONG_WRAP);
+        lv_obj_set_style_text_font(s_label[page], &lv_font_passport_cjk_16, 0);
+    } else {
+        lv_obj_set_style_text_font(s_label[page], &lv_font_montserrat_14, 0);
+    }
     lv_obj_set_style_text_color(s_label[page], lv_color_hex(UI_INK), 0);
     return s_screen[page];
 }
@@ -163,11 +174,28 @@ static void refresh_link_display(const dl_display_t *display) {
     lv_label_set_text(s_label_link, buf);
 }
 
+static void refresh_entry(void) {
+    char buf[384];
+    const int n = snprintf(buf, sizeof(buf),
+                           "JOBFAIR ENTRY\n"
+                           "-------------\n"
+                           "SHORT ID\n"
+                           "  %s\n\n"
+                           "ENTRY URL\n"
+                           "  %s\n\n"
+                           "SHOW TO PHONE\n"
+                           "OR TAP TAG\n\n"
+                           "UP/DN PAGES\n"
+                           "HOLD OK HOME",
+                           s_short_id, PASSPORT_ENTRY_URL);
+    if (n < 0) return;
+    lv_label_set_text(s_label[PAGE_ENTRY], buf);
+}
+
 static void refresh_identity(void) {
     char buf[320];
     int n = snprintf(buf, sizeof(buf),
                      "ID   PASSPORT-%s\n"
-                     "NAME PETER\n"
                      "LAYER 0 / PUBLIC SELF\n\n"
                      "VALUES\n"
                      "  %s %s %s\n\n"
@@ -249,6 +277,7 @@ static void refresh_result(void) {
 
 static void refresh_page(void) {
     switch (s_page) {
+        case PAGE_ENTRY:  refresh_entry(); break;
         case PAGE_TAGS:   refresh_tags(); break;
         case PAGE_RESULT: refresh_result(); break;
         default:          refresh_identity(); break;
@@ -312,16 +341,34 @@ esp_err_t identity_app_start(void) {
         return load_err;
     }
 
+    if (!passport_card_entry_url_valid(PASSPORT_ENTRY_URL) ||
+        !passport_card_short_id_valid(s_short_id)) {
+        ESP_LOGE(TAG, "entry card fields invalid: url=%s short_id=%s",
+                 PASSPORT_ENTRY_URL, s_short_id);
+        return ESP_ERR_INVALID_STATE;
+    }
+    uint8_t ndef[PASSPORT_CARD_NDEF_CAPACITY];
+    const size_t ndef_len = passport_card_build_ndef(PASSPORT_ENTRY_URL, s_short_id,
+                                                     ndef, sizeof(ndef));
+    if (ndef_len == 0u) {
+        ESP_LOGE(TAG, "entry card NDEF build failed");
+        return ESP_ERR_INVALID_STATE;
+    }
+    ESP_LOGI(TAG, "NTAG213 provisioning fields (host writes, MCU cannot): "
+                  "entry_url=%s short_id=%s ndef_bytes=%u",
+             PASSPORT_ENTRY_URL, s_short_id, (unsigned)ndef_len);
+
+    make_screen(PAGE_ENTRY, "ENTRY");
     make_screen(PAGE_IDENTITY, "ID CARD");
     make_screen(PAGE_TAGS, "MY TAGS");
     make_screen(PAGE_RESULT, "CONSENSUS");
     make_link_screen();
-    show_page(PAGE_IDENTITY);
+    show_page(PAGE_ENTRY);
     const esp_err_t link_err = passport_link_start(s_short_id);
     if (link_err != ESP_OK) {
         ESP_LOGW(TAG, "device-link start failed: %s", esp_err_to_name(link_err));
     }
-    ESP_LOGI(TAG, "identity consensus app ready (mock NFC peers=%d)",
+    ESP_LOGI(TAG, "identity app ready (entry card + consensus demo peers=%d)",
              (int)(sizeof(s_peers) / sizeof(s_peers[0])));
     return ESP_OK;
 }
@@ -336,7 +383,7 @@ void identity_app_on_key(bsp_btn_t btn, bsp_btn_ev_t ev) {
     }
 
     if (ev == BSP_BTN_LONG && btn == BSP_BTN_OK) {
-        show_page(PAGE_IDENTITY);
+        show_page(PAGE_ENTRY);
         bsp_lvgl_unlock();
         return;
     }
@@ -357,7 +404,9 @@ void identity_app_on_key(bsp_btn_t btn, bsp_btn_ev_t ev) {
             show_page((app_page_t)next);
         }
     } else if (btn == BSP_BTN_OK) {
-        if (s_page == PAGE_TAGS) {
+        if (s_page == PAGE_ENTRY) {
+            show_page(PAGE_IDENTITY);
+        } else if (s_page == PAGE_TAGS) {
             if (consensus_profile_has_value(&s_self, s_tag_cursor)) {
                 consensus_profile_clear_value(&s_self, s_tag_cursor);
             } else {
