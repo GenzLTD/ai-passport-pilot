@@ -105,6 +105,13 @@ run_static_checks() {
             tests/test_identity_store.c components/identity_store/src/identity_store.c \
             -o "${test_dir}/test_identity_store"
         "${test_dir}/test_identity_store"
+        "${CC:-cc}" -std=c11 -Wall -Wextra -Werror \
+            -Icomponents/identity_store/include -Icomponents/consensus/include \
+            tests/test_identity_store_recovery.c \
+            components/identity_store/src/identity_store.c \
+            components/consensus/src/consensus.c \
+            -o "${test_dir}/test_identity_store_recovery"
+        "${test_dir}/test_identity_store_recovery"
     fi
     if [[ -f components/passport_card/src/passport_card.c ]]; then
         "${CC:-cc}" -std=c11 -Wall -Wextra -Werror \
