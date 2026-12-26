@@ -22,3 +22,15 @@
 - 对引脚、显示旋转、codec 时钟、ADC、DMA、Flash 布局或电源行为的修改，必须记录板卡版本和观察到的真机结果；未验证时不得标记 ready for merge。
 - 显示类改动附照片或截图；涉及接线、引脚映射、持久化格式或兼容性的改动必须显式说明。
 - 开往上游 `FoloToy/ai-passport` 项目的 PR 中，不得新增或修改根目录 `README.md` 及其多语言版本 —— 根 README 是 fork owner 自留内容（上游概览在 `docs/README.md`）。
+
+## `master` 分支规则
+
+`master` 上启用了仓库 ruleset（`master: pull requests only, one approval, CI green, never rewritten`）。它由 GitHub 强制执行，不靠自觉：
+
+- 所有改动必须经由 pull request 进入 `master`，直接 push 会被拒绝（`GH013`）。
+- PR 需要一名有写权限的成员给出 approving review。PR 作者不能 approve 自己的 PR，`--admin` 也无法绕过。
+- `Repository and host checks` 与 `ESP-IDF 5.5.3 firmware` 两项检查必须通过才能合并。`strict_required_status_checks_policy` 未开启，因此 PR 不需要 rebase 到最新 `master`。
+- 对 `master` 的 force-push 与分支删除会被拒绝。
+- 没有任何主体可以绕过该 ruleset，仓库管理员也不行 —— 不存在可回退的 bypass 名单。
+
+由于作者无法 approve 自己的 PR，改动需要另一名有写权限的成员评审。暂时找不到评审人就等，不要在没有评审的情况下合并。
