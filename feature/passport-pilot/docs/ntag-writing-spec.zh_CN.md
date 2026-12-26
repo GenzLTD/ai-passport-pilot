@@ -56,13 +56,47 @@ NTAG213 用户数据区 144 字节。使用一条短 NDEF URI 记录（Well-Know
 
 **待定项：** 真机发行前，产品 / 法务需确认最终入口 URL。账号、同意、入场告示与聚合字段的法务审查仍为 `required`。
 
-## 5. 验证
+## 5. 写卡工具与 manifest
+
+`tools/ntag_card.py` 是主机侧工具，负责产出写卡字节，以及记录「写了什么」的 manifest。
 
 ```sh
-./tools/validate.sh --static    # 含 test_passport_card 主机单测
+python3 tools/ntag_card.py build --short-id defc --out build/cards/defc
+python3 tools/ntag_card.py verify --manifest build/cards/defc/manifest.json
 ```
 
-设备开机打印的待写字段（`NTAG213 provisioning fields ...`）必须与写卡工具写入标签的内容一致。
+`build` 向输出目录写两个文件：
+
+| 文件 | 内容 |
+|------|------|
+| `ndef.bin` | 写入标签的 NDEF 载荷原始字节 |
+| `manifest.json` | 写入的字段、载荷字节数与载荷 SHA-256 |
+
+manifest 只记录 `entry_url` 与 `short_id`。工具会拒绝带任何其它字段的 manifest，因此违禁字段永远进不了 manifest。
+
+**载荷没有在 Python 里重写一遍。** 工具把固件用的同一个 C 模块 `components/passport_card` 编到主机侧，调用 `passport_card_build_ndef()`。格式只有一份实现，所以写入标签的字节与设备显示的字节不可能走偏。主机测试对上了确切的字节序列。
+
+**写后读回校验。** 标签写完之后读回来，与 manifest 比对：
+
+1. 从标签读出 NDEF 载荷；
+2. 跑 `verify --manifest <manifest.json>`，它会按 manifest 里的字段重建载荷，再比对摘要、字节数与两个字段；
+3. 对不上就说明这张卡是废卡，不得出货。
+
+`verify` 是按 manifest 重建后再比，而不是直接信任 manifest，所以被篡改的 manifest 同样过不了。
+
+## 6. 验证
+
+```sh
+./tools/validate.sh --static    # 含 test_passport_card 与 test_ntag_card
+```
+
+设备开机打印的待写字段（`NTAG213 provisioning fields ...`）必须与写卡工具写入标签的内容一致。manifest 提供了同一对字段的第三份记录，三者可直接对照。
+
+## 7. 批量纪律
+
+批量发卡时，每张卡保留一份 manifest，以其 short ID 命名，并与出货记录放在一起。manifest 就是「某张卡载有某个入口 URL 与某个 short ID」这份证据。
+
+流水号永不复用：`components/verse_archive` 的归档对所存的每一生也适用同样的规则，因此卡与人生都能追溯，且不存在会重复的标识。
 
 ---
 

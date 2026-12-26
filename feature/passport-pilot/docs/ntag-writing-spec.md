@@ -70,14 +70,62 @@ real-device base) and allows build-time override:
 provisioning. Legal review for account, consent, entrance notice and aggregate
 fields remains `required`.
 
-## 5. Verification
+## 5. Writing tool and manifest
+
+`tools/ntag_card.py` is the host-side tool that produces the bytes for a card
+and the manifest that records what was written.
 
 ```sh
-./tools/validate.sh --static    # includes test_passport_card host test
+python3 tools/ntag_card.py build --short-id defc --out build/cards/defc
+python3 tools/ntag_card.py verify --manifest build/cards/defc/manifest.json
 ```
 
-Printed provisioning fields on device boot (`NTAG213 provisioning fields ...`)
-must match what the writing tool writes to the tag.
+`build` writes two files into the output directory:
+
+| File | Content |
+|------|---------|
+| `ndef.bin` | The exact NDEF payload to write to the tag |
+| `manifest.json` | The fields written, the payload size and the payload SHA-256 |
+
+The manifest records only `entry_url` and `short_id`. The tool refuses a
+manifest that carries any other field, so a forbidden key can never enter one.
+
+**The payload is not re-implemented in Python.** The tool compiles the same C
+module the firmware uses, `components/passport_card`, for the host and calls
+`passport_card_build_ndef()`. There is one implementation of the format, so the
+written bytes and the bytes the device displays cannot drift apart. The host
+test asserts the exact byte sequence.
+
+**Verification after writing.** After the tag is written, read it back and
+compare it against the manifest:
+
+1. read the NDEF payload from the tag;
+2. run `verify --manifest <manifest.json>`, which rebuilds the payload from the
+   manifest fields and compares the digest, the size and the two fields;
+3. a mismatch means the card is defective and must not be shipped.
+
+`verify` rebuilds from the manifest rather than trusting the manifest, so a
+tampered manifest fails the check as well.
+
+## 6. Verification
+
+```sh
+./tools/validate.sh --static    # includes test_passport_card and test_ntag_card
+```
+
+Device provisioning fields printed on boot (`NTAG213 provisioning fields ...`)
+must match what the writing tool writes to the tag. The manifest gives a third
+record of the same two fields, so the three can be compared directly.
+
+## 7. Batch discipline
+
+For a batch of cards, keep one manifest per card, named by its short ID, and
+keep them with the shipment record. A manifest is the evidence that a specific
+card carries a specific entry URL and short ID.
+
+The serial is never reused: the archive in `components/verse_archive` applies
+the same rule to the lives it stores, so a card and a life can be traced
+without an identifier that repeats.
 
 ---
 
