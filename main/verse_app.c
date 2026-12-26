@@ -275,8 +275,20 @@ esp_err_t verse_app_start(void)
                   "entry_url=%s short_id=%s ndef_bytes=%u",
              PASSPORT_ENTRY_URL, s_short_id, (unsigned)ndef_len);
 
-    ESP_LOGI(TAG, "verse life ready: verses=%u scroll=%u",
-             (unsigned)vl_content_count(), (unsigned)VERSE_ARCHIVE_MAX);
+    // The companion link (L-A) is a platform service, not a play feature.
+    // It used to be started by identity_app_start(); when the boot path moved
+    // to verse_app_start() the call was dropped with it, so the companion can
+    // no longer discover the badge and the golden path has no BLE leg.
+    // The badge still never opens a cloud connection: this only advertises
+    // the L-A service and answers the companion's hello.
+    const esp_err_t link_err = passport_link_start(s_short_id);
+    if (link_err != ESP_OK) {
+        ESP_LOGW(TAG, "device-link start failed: %s", esp_err_to_name(link_err));
+    }
+
+    ESP_LOGI(TAG, "verse life ready: verses=%u scroll=%u link=%s",
+             (unsigned)vl_content_count(), (unsigned)VERSE_ARCHIVE_MAX,
+             link_err == ESP_OK ? "started" : "degraded");
     return ESP_OK;
 }
 

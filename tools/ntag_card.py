@@ -32,6 +32,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -104,12 +105,30 @@ class CardError(Exception):
 
 
 def _compiler() -> str:
-    """Return a usable host C compiler."""
+    """Return a usable host C compiler.
+
+    The explicit ``CC`` environment variable wins, because that is how every
+    other build in this repository selects a compiler: ``tools/validate.sh``
+    honours ``CC`` for the host tests, and this tool had to be taught the
+    same convention. Without it the tool only worked on machines where
+    ``cc``, ``gcc`` or ``clang`` happened to sit on ``PATH`` -- which made
+    the Windows development box fail while the Linux CI passed.
+    """
+    override = os.environ.get("CC", "").strip()
+    if override:
+        found = shutil.which(override)
+        if found:
+            return found
+        if Path(override).is_file():
+            return override
+        raise CardError(f"CC={override!r} is not an executable on PATH")
     for candidate in ("cc", "gcc", "clang"):
         found = shutil.which(candidate)
         if found:
             return found
-    raise CardError("no host C compiler found (looked for cc, gcc, clang)")
+    raise CardError(
+        "no host C compiler found (looked for $CC, cc, gcc, clang)"
+    )
 
 
 def _build_helper(workdir: Path) -> Path:
