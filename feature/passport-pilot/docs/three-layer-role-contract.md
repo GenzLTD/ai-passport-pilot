@@ -280,24 +280,15 @@ never impersonate a live echo from 106.
   carries the L-A GATT server and the L-B peer role at the same time, which
   it has no RAM to spare for. Both are protocol-layer details and should be
   settled before the transport is written, not after.
-- **BLE has no way to tell a badge from a board before the link is up.**
-  The badge and the M5 board advertise the same service UUID and the same
-  `Passport-<suffix>` name, and the short id only appears inside
-  `hello_ack`, so a scanner sees two indistinguishable peers. A GATT client
-  therefore cannot choose its target, which blocks the "the board is the
-  central" plan. The fix belongs to the identity layer, not to the protocol
-  layer: give the board its own service UUID, or put a role byte in the
-  manufacturer data. The badge's advertised name is user-visible, so
-  changing it is the option of last resort. None of these three touch the
-  link layer or the permission matrices.
 - **The badge holds one BLE connection, and the code holds one handle.**
   `CONFIG_BT_NIMBLE_MAX_CONNECTIONS` is 1 and `main/passport_link.c` keeps a
   single global connection handle, so raising the limit alone buys nothing;
-  the handle has to become an array with a session per connection. Whether
-  that is needed at all depends on the wiring: if the companion's leg ends
-  on the board rather than on the badge, the badge only ever serves the
-  board. The wiring is not settled yet, so this is stated as a condition
-  rather than as a chosen cost.
+  the handle has to become an array with a session per connection. This is
+  not a contention problem between two long-lived roles: the badge only
+  handles identity and short exchanges, so it releases the connection as
+  soon as the exchange finishes. What the platform layer has to guarantee is
+  the handover — the board disconnects before the companion connects — not a
+  second slot.
 - **The v1.2 device proof is still a draft.** The shape of the exchange is
   fixed in `device-access-spec.md`; the message names and byte layout land
   with device-link v1.2. The board link can carry the identity payload once
@@ -351,7 +342,7 @@ marker. A static answer is never presented as a live echo.
 
 | Version | Date | Change |
 |---------|------|--------|
-| v0.2.2 | 2026-12-27 | Two BLE open items are added after a code-level review: the badge and the board advertise the same service UUID and name, so a scanner cannot tell them apart, and the badge holds one BLE connection with one handle in code. Both are stated as conditions, since the wiring is not settled |
+| v0.2.2 | 2026-12-27 | One BLE open item is added after a code-level review: the badge holds one BLE connection, and the code holds one handle, so raising the Kconfig limit alone buys nothing. It is framed as a handover the platform layer has to guarantee, not as slot contention between two long-lived roles |
 | v0.2.1 | 2026-12-26 | L-B is fixed as a logical link, not a wire: the board transport may be Wi-Fi station plus local UDP (preferred) or BLE GATT, and the three networking questions plus the BLE consequences are recorded as open items |
 | v0.2.0 | 2026-12-26 | The AI capability ladder and the board as the AI carrier, measurable participation metrics, the badge's resource floor, the delivery order: unify the protocol first, then close the smallest real loop |
 | v0.1.0 | 2026-12-26 | First draft: the three tiers, the link inventory, the `hello` and `result_show` permission matrices, the board link message set and reliability rules, the boundary prohibitions, the degradation markers, open items |
