@@ -63,7 +63,12 @@ run_static_checks() {
     fi
 
     python3 tools/check_repo.py
-    python3 tools/check_glyphs.py
+    # The verse set lives in a component, not under main/, so its Chinese
+    # strings need the same glyph coverage gate as the application sources.
+    python3 tools/check_glyphs.py \
+        --sources main \
+        --sources components/verse_life \
+        --sources components/verse_archive
 
     actionlint_bin="$(resolve_actionlint)"
     if [[ -n "${actionlint_bin}" ]]; then
@@ -137,6 +142,34 @@ run_static_checks() {
             components/stance/src/stance_store.c \
             -o "${test_dir}/test_stance"
         "${test_dir}/test_stance"
+    fi
+    # Verse Life: pure C, no IDF/LVGL dependency.
+    if [[ -f components/verse_life/src/verse_life.c ]]; then
+        "${CC:-cc}" -std=c11 -Wall -Wextra -Werror \
+            -Icomponents/verse_life/include \
+            tests/test_verse_life.c components/verse_life/src/verse_life.c \
+            components/verse_life/src/verse_content.c \
+            -o "${test_dir}/test_verse_life"
+        "${test_dir}/test_verse_life"
+    fi
+    # Verse Scroll archive: pure C, no IDF dependency.
+    if [[ -f components/verse_archive/src/verse_archive.c ]]; then
+        "${CC:-cc}" -std=c11 -Wall -Wextra -Werror \
+            -Icomponents/verse_archive/include \
+            tests/test_verse_archive.c components/verse_archive/src/verse_archive.c \
+            -o "${test_dir}/test_verse_archive"
+        "${test_dir}/test_verse_archive"
+    fi
+    # Verse Life screen layouts: pure C, no IDF/LVGL dependency.
+    if [[ -f main/verse_app_text.c ]]; then
+        "${CC:-cc}" -std=c11 -Wall -Wextra -Werror \
+            -Imain -Icomponents/verse_life/include -Icomponents/verse_archive/include \
+            tests/test_verse_app_text.c main/verse_app_text.c \
+            components/verse_life/src/verse_life.c \
+            components/verse_life/src/verse_content.c \
+            components/verse_archive/src/verse_archive.c \
+            -o "${test_dir}/test_verse_app_text"
+        "${test_dir}/test_verse_app_text"
     fi
     # device-link-v1 分帧器：纯 C，无 IDF/Arduino 依赖；向量由 tools/vectors2h.py 生成
     if [[ -f components/device_link/src/device_link_frame.c ]]; then

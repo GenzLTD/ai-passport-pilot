@@ -65,6 +65,8 @@ All events must be serialized in this structure:
 | `passport.gesture.detected` | Motion-edition device | Shake / tilt / flip / swing detected once | #5 (P-20) |
 | `passport.stance.expressed` | Local device | The owner confirms a stance on the current question | #4 with #2/#5 |
 | `passport.stance.compared` | Reader device | A local relation (align / diverge / complement) is computed after a tap and the encounter is logged | #4 with #2/#5 |
+| `passport.verse.chose` | Local device | The owner picks one of the answers to the current verse in the Verse Life play | #4 with #2/#5 |
+| `passport.verse.completed` | Local device | A Verse Life run ends and the finished life is written to My Verse Scroll | #4 with #2/#5 |
 
 ### 2.2 Reserved (Phase 2, not implemented in this phase)
 
@@ -191,6 +193,33 @@ Record success only when `consent` is `true`; when `false`, record `result: "dec
 ```
 
 `channel` values: `mock` / `ble` / `nfc`; `relation` values: `align` / `diverge` / `complement`. `to_badge` is a 4-byte short ID. When `consent` is `false`, record `result: "declined"` and do not write the peer's stance.
+
+### 3.9 `passport.verse.chose`
+
+```json
+{
+  "badge_id": "defc",
+  "verse": "Quiet Night Thoughts",
+  "option": "Gaze up at the moon",
+  "result": "ok"
+}
+```
+
+`verse` is the compiled-in title of a public-domain classical poem. `option` is the compiled-in label of the chosen answer. Both are bounded strings from the offline verse set, never free text and never self-reported prose. The payloads carry the English rendering of the poem title and the answer label; the device keeps the Chinese text on screen and records these bounded identifiers in the event.
+
+### 3.10 `passport.verse.completed`
+
+```json
+{
+  "badge_id": "defc",
+  "serial": 7,
+  "ending": 2,
+  "mbti": "INFP",
+  "result": "ok"
+}
+```
+
+`serial` is the archive serial of the finished life and is never reused. `ending` is the persona index of the closing persona verse. `mbti` is the four-letter type, and it is empty when no type was set; the raw self-report, the personality detail and the career match never reach the device and therefore never reach this payload.
 
 ---
 

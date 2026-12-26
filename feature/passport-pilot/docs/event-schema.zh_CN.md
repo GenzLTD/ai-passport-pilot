@@ -65,6 +65,8 @@
 | `passport.gesture.detected` | Motion 版设备 | 摇 / 倾 / 翻 / 挥被识别一次 | #5（P-20） |
 | `passport.stance.expressed` | 本机 | 持有人在当前问题上确认立场 | #4，配合 #2/#5 |
 | `passport.stance.compared` | 读取方设备 | 碰一碰后算出本地关系（align / diverge / complement）并记录本次相遇 | #4，配合 #2/#5 |
+| `passport.verse.chose` | 本机 | 持有人在诗行一生中为当前诗句选中一个应对 | #4，配合 #2/#5 |
+| `passport.verse.completed` | 本机 | 诗行一生走到结局，这一生被写入「我的诗卷」 | #4，配合 #2/#5 |
 
 ### 2.2 预留（Phase 2，不进本期实现）
 
@@ -191,6 +193,33 @@
 ```
 
 `channel` 取值：`mock` / `ble` / `nfc`；`relation` 取值：`align` / `diverge` / `complement`。`to_badge` 是 4 字节短 ID。`consent` 为 `false` 时记 `result: "declined"`，且不写入对方的立场。
+
+### 3.9 `passport.verse.chose`
+
+```json
+{
+  "badge_id": "defc",
+  "verse": "静夜思",
+  "option": "举头望月",
+  "result": "ok"
+}
+```
+
+`verse` 是编译进固件的公有领域古诗标题，`option` 是编译进固件的所选应对标签。两者都是离线诗集里的定长字符串，不是自由文本，也不是自述内容。
+
+### 3.10 `passport.verse.completed`
+
+```json
+{
+  "badge_id": "defc",
+  "serial": 7,
+  "ending": 2,
+  "mbti": "INFP",
+  "result": "ok"
+}
+```
+
+`serial` 是这段人生在归档中的流水号，永不复用。`ending` 是收尾人格诗的序号。`mbti` 是四字母类型；未设类型时为空。原始自述文本、人格细节与职业匹配从不进入设备，因此也不进入这个载荷。
 
 ---
 

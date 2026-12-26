@@ -19,11 +19,14 @@ idf_component_register(
          "stance_app_text.c"
          "stance_link.c"
          "stance_persistence.c"
+         "verse_app.c"
+         "verse_app_text.c"
+         "verse_persistence.c"
          "ui_pixel.c"
          "ui_pixel_math.c"
          "lv_font_passport_cjk_16.c"
     INCLUDE_DIRS "."
-    REQUIRES bsp consensus identity_store passport_card stance esp_timer nvs_flash device_link bt device_cred
+    REQUIRES bsp consensus identity_store passport_card stance verse_life verse_archive esp_timer nvs_flash device_link bt device_cred
 )
 
 target_compile_definitions(${COMPONENT_LIB} PRIVATE
