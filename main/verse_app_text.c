@@ -77,7 +77,7 @@ size_t verse_text_entry(char *out, size_t cap, const char *short_id,
     const char *url = (entry_url != NULL && entry_url[0] != '\0')
                           ? entry_url : "未设置";
     snprintf(buffer, sizeof(buffer),
-             "入场卡\n编号 %s\n%s\n上滑换玩法",
+             "入场卡\n编号 %s\n%s\nOK 继续",
              id, url);
     return render(out, cap, buffer);
 }
@@ -122,11 +122,11 @@ size_t verse_text_prologue(char *out, size_t cap, uint8_t dynasty,
 
     snprintf(buffer, sizeof(buffer),
              "开局\n%s朝代 %s\n%s家世 %s\n%s天赋 %s\n%s性情 %s",
-             dynasty_name != NULL ? VERSE_CURSOR : VERSE_CURSOR_PADDING,
+             cursor == 0u ? VERSE_CURSOR : VERSE_CURSOR_PADDING,
              dynasty_name != NULL ? dynasty_name : "-",
-             family_name != NULL ? VERSE_CURSOR : VERSE_CURSOR_PADDING,
+             cursor == 1u ? VERSE_CURSOR : VERSE_CURSOR_PADDING,
              family_name != NULL ? family_name : "-",
-             talent_name != NULL ? VERSE_CURSOR : VERSE_CURSOR_PADDING,
+             cursor == 2u ? VERSE_CURSOR : VERSE_CURSOR_PADDING,
              talent_name != NULL ? talent_name : "-",
              cursor == 3u ? VERSE_CURSOR : VERSE_CURSOR_PADDING, type);
     return render(out, cap, buffer);
@@ -216,13 +216,41 @@ size_t verse_text_scroll(char *out, size_t cap,
     return render(out, cap, buffer);
 }
 
-size_t verse_text_settings(char *out, size_t cap, bool online)
+size_t verse_text_settings(char *out, size_t cap, unsigned cursor, bool online,
+                           unsigned volume_pct, unsigned screen_off_s,
+                           bool sync_confirm)
 {
-    char buffer[192];
-    snprintf(buffer, sizeof(buffer),
-             "设置\n%s同步诗库\n离线可玩，同步失败不影响本地\n%s",
-             online ? VERSE_CURSOR : VERSE_CURSOR_PADDING,
-             online ? "已联网" : "未联网");
+    char buffer[256];
+    const char *rows[VERSE_SETTING_COUNT] = {
+        "立即同步诗库",
+        "音量",
+        "息屏",
+    };
+    char values[VERSE_SETTING_COUNT][32];
+    snprintf(values[VERSE_SETTING_SYNC], sizeof(values[VERSE_SETTING_SYNC]),
+             sync_confirm ? "按OK确认" : (online ? "已联网" : "未联网"));
+    snprintf(values[VERSE_SETTING_VOLUME], sizeof(values[VERSE_SETTING_VOLUME]),
+             "%u%%", volume_pct > 100u ? 100u : volume_pct);
+    if (screen_off_s == 0u) {
+        snprintf(values[VERSE_SETTING_SCREEN_OFF],
+                 sizeof(values[VERSE_SETTING_SCREEN_OFF]), "常亮");
+    } else {
+        snprintf(values[VERSE_SETTING_SCREEN_OFF],
+                 sizeof(values[VERSE_SETTING_SCREEN_OFF]), "%us", screen_off_s);
+    }
+
+    int written = snprintf(buffer, sizeof(buffer), "设置\n");
+    for (unsigned i = 0u; i < VERSE_SETTING_COUNT && written > 0; i++) {
+        const bool selected = i == cursor;
+        written += snprintf(buffer + written, sizeof(buffer) - (size_t)written,
+                            "%s%s %s\n",
+                            selected ? VERSE_CURSOR : VERSE_CURSOR_PADDING,
+                            rows[i], values[i]);
+    }
+    if (written > 0) {
+        snprintf(buffer + written, sizeof(buffer) - (size_t)written,
+                 "UP/DN 选择 OK 执行");
+    }
     return render(out, cap, buffer);
 }
 

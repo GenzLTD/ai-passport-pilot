@@ -19,6 +19,8 @@ static void test_entry(void)
     assert(strstr(buf, "入场卡") != NULL);
     assert(strstr(buf, "ABCD1234") != NULL);
     assert(strstr(buf, "https://api.szbaolent.com/jobfair/entry") != NULL);
+    assert(strstr(buf, "OK 继续") != NULL);
+    assert(strstr(buf, "上滑换玩法") == NULL);
 
     // A missing short id falls back to a placeholder instead of an empty
     // field.
@@ -81,6 +83,14 @@ static void test_verse(void)
 
     // The cursor marks the first option.
     assert(strstr(buf, ">") != NULL);
+
+    // Prologue only marks the active row, not every available field.
+    const size_t p = verse_text_prologue(buf, sizeof(buf), 1u, 2u, 3u, "INTJ", 1u);
+    assert(p > 0u);
+    assert(strstr(buf, ">家世") != NULL);
+    assert(strstr(buf, ">朝代") == NULL);
+    assert(strstr(buf, ">天赋") == NULL);
+    assert(strstr(buf, ">性情") == NULL);
 
     // A missing event renders a placeholder instead of crashing.
     const size_t m = verse_text_verse(buf, sizeof(buf), NULL, 0u, NULL);
@@ -159,14 +169,26 @@ static void test_scroll(void)
 static void test_settings(void)
 {
     char buf[256];
-    const size_t n = verse_text_settings(buf, sizeof(buf), false);
+    const size_t n = verse_text_settings(buf, sizeof(buf), VERSE_SETTING_SYNC,
+                                          false, 80u, 60u, false);
     assert(n > 0u);
-    assert(strstr(buf, "同步诗库") != NULL);
+    assert(strstr(buf, "立即同步诗库") != NULL);
     assert(strstr(buf, "未联网") != NULL);
+    assert(strstr(buf, ">立即同步诗库") != NULL);
+    assert(strstr(buf, "音量 80%") != NULL);
+    assert(strstr(buf, "息屏 60s") != NULL);
 
-    const size_t m = verse_text_settings(buf, sizeof(buf), true);
+    const size_t m = verse_text_settings(buf, sizeof(buf), VERSE_SETTING_VOLUME,
+                                          true, 50u, 0u, false);
     assert(m > 0u);
     assert(strstr(buf, "已联网") != NULL);
+    assert(strstr(buf, ">音量 50%") != NULL);
+    assert(strstr(buf, "息屏 常亮") != NULL);
+
+    const size_t c = verse_text_settings(buf, sizeof(buf), VERSE_SETTING_SYNC,
+                                          false, 80u, 30u, true);
+    assert(c > 0u);
+    assert(strstr(buf, ">立即同步诗库 按OK确认") != NULL);
 }
 
 static void test_stats_line(void)

@@ -62,8 +62,18 @@ size_t verse_text_scroll(char *out, size_t cap,
                          const verse_archive_record_t *archive,
                          unsigned cursor);
 
-// SETTINGS page: the manual sync entry and the local-only notice.
-size_t verse_text_settings(char *out, size_t cap, bool online);
+// The settings rows.
+typedef enum {
+    VERSE_SETTING_SYNC = 0,
+    VERSE_SETTING_VOLUME = 1,
+    VERSE_SETTING_SCREEN_OFF = 2,
+    VERSE_SETTING_COUNT = 3,
+} verse_setting_item_t;
+
+// SETTINGS page: sync, volume and screen-off rows with a movable cursor.
+size_t verse_text_settings(char *out, size_t cap, unsigned cursor, bool online,
+                           unsigned volume_pct, unsigned screen_off_s,
+                           bool sync_confirm);
 
 // The short status line for the four stats, e.g. "健康3 财货4 学问5 情谊2".
 size_t verse_text_stats(char *out, size_t cap, const int16_t stats[4]);
