@@ -105,6 +105,13 @@ run_static_checks() {
             tests/test_identity_store.c components/identity_store/src/identity_store.c \
             -o "${test_dir}/test_identity_store"
         "${test_dir}/test_identity_store"
+        "${CC:-cc}" -std=c11 -Wall -Wextra -Werror \
+            -Icomponents/identity_store/include -Icomponents/consensus/include \
+            tests/test_identity_store_recovery.c \
+            components/identity_store/src/identity_store.c \
+            components/consensus/src/consensus.c \
+            -o "${test_dir}/test_identity_store_recovery"
+        "${test_dir}/test_identity_store_recovery"
     fi
     if [[ -f components/passport_card/src/passport_card.c ]]; then
         "${CC:-cc}" -std=c11 -Wall -Wextra -Werror \
@@ -112,6 +119,24 @@ run_static_checks() {
             tests/test_passport_card.c components/passport_card/src/passport_card.c \
             -o "${test_dir}/test_passport_card"
         "${test_dir}/test_passport_card"
+    fi
+    # Layer-0 identity card text: pure C, no IDF/LVGL dependency.
+    if [[ -f main/identity_card_text.c ]]; then
+        "${CC:-cc}" -std=c11 -Wall -Wextra -Werror \
+            -Imain -Icomponents/consensus/include \
+            tests/test_identity_card_text.c main/identity_card_text.c \
+            components/consensus/src/consensus.c \
+            -o "${test_dir}/test_identity_card_text"
+        "${test_dir}/test_identity_card_text"
+    fi
+    # Stance Compass: pure C, no IDF/LVGL dependency.
+    if [[ -f components/stance/src/stance.c ]]; then
+        "${CC:-cc}" -std=c11 -Wall -Wextra -Werror \
+            -Icomponents/stance/include \
+            tests/test_stance.c components/stance/src/stance.c \
+            components/stance/src/stance_store.c \
+            -o "${test_dir}/test_stance"
+        "${test_dir}/test_stance"
     fi
     # device-link-v1 分帧器：纯 C，无 IDF/Arduino 依赖；向量由 tools/vectors2h.py 生成
     if [[ -f components/device_link/src/device_link_frame.c ]]; then

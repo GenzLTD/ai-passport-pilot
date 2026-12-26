@@ -1,11 +1,12 @@
-// main/main.c — entry point for the identity-consensus play.
-// No demo menu: boot straight into the Layer-0 identity card.
+// main/main.c — entry point for the Stance Compass play.
+// No demo menu: boot straight into the jobfair entry card, then the play.
 #include "bsp_i2c.h"
 #include "bsp_display.h"
 #include "bsp_button.h"
 #include "bsp_pins.h"
 #include "identity_persistence.h"
-#include "identity_app.h"
+#include "stance_app.h"
+#include "stance_persistence.h"
 #include "device_cred.h"
 #include "key_guard.h"
 #include "lvgl.h"
@@ -37,7 +38,7 @@ static void input_task(void *arg) {
     input_event_t input;
     for (;;) {
         if (xQueueReceive(s_input_queue, &input, portMAX_DELAY) == pdTRUE) {
-            identity_app_on_key(input.btn, input.event);
+            stance_app_on_key(input.btn, input.event);
         }
     }
 }
@@ -48,7 +49,7 @@ static void link_ui_task(void *arg) {
         vTaskDelay(pdMS_TO_TICKS(200));
         if (!s_input_ready) continue;
         if (bsp_lvgl_lock(100)) {
-            identity_app_tick();
+            stance_app_tick();
             bsp_lvgl_unlock();
         }
     }
@@ -77,7 +78,7 @@ static void on_key(bsp_btn_t btn, bsp_btn_ev_t ev, void *user) {
 }
 
 void app_main(void) {
-    ESP_LOGI(TAG, "AI Passport identity-consensus play 启动");
+    ESP_LOGI(TAG, "AI Passport Stance Compass play 启动");
     const uint32_t wake_causes = esp_sleep_get_wakeup_causes();
     if (wake_causes & (1u << ESP_SLEEP_WAKEUP_GPIO)) {
         key_guard_arm(&s_key_guard, esp_timer_get_time(), KEY_GUARD_MAX_US);
@@ -87,6 +88,12 @@ void app_main(void) {
     esp_err_t err = identity_persistence_init();
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "身份持久化初始化失败: %s", esp_err_to_name(err));
+        return;
+    }
+
+    err = stance_persistence_init();
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "立场罗盘持久化初始化失败: %s", esp_err_to_name(err));
         return;
     }
 
@@ -123,14 +130,14 @@ void app_main(void) {
     }
 
     if (bsp_lvgl_lock(1000)) {
-        err = identity_app_start();
+        err = stance_app_start();
         bsp_lvgl_unlock();
         if (err != ESP_OK) {
-            ESP_LOGE(TAG, "身份应用启动失败: %s", esp_err_to_name(err));
+            ESP_LOGE(TAG, "立场罗盘应用启动失败: %s", esp_err_to_name(err));
             return;
         }
         s_input_ready = true;
-        if (xTaskCreate(link_ui_task, "identity_link", 4096, NULL, 4, &s_link_task) != pdPASS) {
+        if (xTaskCreate(link_ui_task, "stance_link", 4096, NULL, 4, &s_link_task) != pdPASS) {
             ESP_LOGW(TAG, "device-link UI task create failed");
             s_link_task = NULL;
         }

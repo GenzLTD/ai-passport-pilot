@@ -63,6 +63,8 @@ All events must be serialized in this structure:
 | `passport.nfc.tapped` | Reader device | Passive NTAG213 read once | #4 |
 | `passport.identity.exchanged` | Two devices | One bidirectional identity exchange completes (short IDs exchanged) | #4 with #2/#5 |
 | `passport.gesture.detected` | Motion-edition device | Shake / tilt / flip / swing detected once | #5 (P-20) |
+| `passport.stance.expressed` | Local device | The owner confirms a stance on the current question | #4 with #2/#5 |
+| `passport.stance.compared` | Reader device | A local relation (align / diverge / complement) is computed after a tap and the encounter is logged | #4 with #2/#5 |
 
 ### 2.2 Reserved (Phase 2, not implemented in this phase)
 
@@ -158,6 +160,37 @@ Record success only when `consent` is `true`; when `false`, record `result: "dec
 ```
 
 `gesture` values: `shake` / `tilt` / `flip` / `swing`; `motion_mode` is `accel` or `accel_gyro`. The app computes `freshness_ms` with a monotonic clock; samples beyond the threshold must be dropped, never consumed.
+
+### 3.7 `passport.stance.expressed`
+
+```json
+{
+  "badge_id": "defc",
+  "question_id": 7,
+  "choice": "A",
+  "result": "ok"
+}
+```
+
+`choice` is a bounded option ID (`A` / `B` / `C`), never free text.
+
+### 3.8 `passport.stance.compared`
+
+```json
+{
+  "from_badge": "defc",
+  "to_badge": "a1b2",
+  "channel": "mock",
+  "question_id": 7,
+  "self_choice": "A",
+  "peer_choice": "B",
+  "relation": "diverge",
+  "consent": true,
+  "result": "ok"
+}
+```
+
+`channel` values: `mock` / `ble` / `nfc`; `relation` values: `align` / `diverge` / `complement`. `to_badge` is a 4-byte short ID. When `consent` is `false`, record `result: "declined"` and do not write the peer's stance.
 
 ---
 

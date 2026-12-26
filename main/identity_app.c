@@ -14,6 +14,7 @@
 #include "identity_app.h"
 
 #include "consensus.h"
+#include "identity_card_text.h"
 #include "identity_persistence.h"
 #include "passport_card.h"
 #include "bsp_display.h"
@@ -194,19 +195,13 @@ static void refresh_entry(void) {
 
 static void refresh_identity(void) {
     char buf[320];
-    int n = snprintf(buf, sizeof(buf),
-                     "ID   PASSPORT-%s\n"
-                     "LAYER 0 / PUBLIC SELF\n\n"
-                     "VALUES\n"
-                     "  %s %s %s\n\n"
-                     "INTERESTS\n"
-                     "  %s %s\n\n"
-                     "OK    TAP / SIMULATE\n"
-                     "UP/DN CHANGE PAGE",
-                     s_short_id, consensus_value_name(0), consensus_value_name(2),
-                     consensus_value_name(3), consensus_interest_name(0),
-                     consensus_interest_name(1));
-    if (n < 0) return;
+    const size_t n = identity_card_text_render(buf, sizeof(buf), s_short_id,
+                                               s_self.value_mask,
+                                               s_self.interest_mask);
+    if (n == 0u) {
+        ESP_LOGE(TAG, "identity card render failed");
+        return;
+    }
     lv_label_set_text(s_label[PAGE_IDENTITY], buf);
 }
 

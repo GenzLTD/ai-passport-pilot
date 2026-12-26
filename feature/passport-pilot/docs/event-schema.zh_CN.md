@@ -63,6 +63,8 @@
 | `passport.nfc.tapped` | 读端设备 | 被动 NTAG213 被读取一次 | #4 |
 | `passport.identity.exchanged` | 两台设备 | 完成一次双向身份交换（短 ID 互留） | #4 与 #2/#5 |
 | `passport.gesture.detected` | Motion 版设备 | 摇 / 倾 / 翻 / 挥被识别一次 | #5（P-20） |
+| `passport.stance.expressed` | 本机 | 持有人在当前问题上确认立场 | #4，配合 #2/#5 |
+| `passport.stance.compared` | 读取方设备 | 碰一碰后算出本地关系（align / diverge / complement）并记录本次相遇 | #4，配合 #2/#5 |
 
 ### 2.2 预留（Phase 2，不进本期实现）
 
@@ -158,6 +160,37 @@
 ```
 
 `gesture` 取值：`shake` / `tilt` / `flip` / `swing`；`motion_mode` 取 `accel` 或 `accel_gyro`。`freshness_ms` 由应用用单调时钟计算，超过阈值必须丢弃，不能消费过期样本。
+
+### 3.7 `passport.stance.expressed`
+
+```json
+{
+  "badge_id": "defc",
+  "question_id": 7,
+  "choice": "A",
+  "result": "ok"
+}
+```
+
+`choice` 是有界选项 ID（`A` / `B` / `C`），不是自由文本。
+
+### 3.8 `passport.stance.compared`
+
+```json
+{
+  "from_badge": "defc",
+  "to_badge": "a1b2",
+  "channel": "mock",
+  "question_id": 7,
+  "self_choice": "A",
+  "peer_choice": "B",
+  "relation": "diverge",
+  "consent": true,
+  "result": "ok"
+}
+```
+
+`channel` 取值：`mock` / `ble` / `nfc`；`relation` 取值：`align` / `diverge` / `complement`。`to_badge` 是 4 字节短 ID。`consent` 为 `false` 时记 `result: "declined"`，且不写入对方的立场。
 
 ---
 
