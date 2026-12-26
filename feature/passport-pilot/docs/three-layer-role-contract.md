@@ -2,7 +2,7 @@
   <a href="three-layer-role-contract.zh_CN.md">简体中文</a> · <strong>English</strong>
 </p>
 
-# Three-Layer Role Contract — wearable, gateway, companion v0.2.0
+# Three-Layer Role Contract — wearable, gateway, companion v0.2.2
 
 > **Status:** Draft · for member review
 > **Branch:** `feat/board-link`
@@ -116,12 +116,29 @@ Two rules, because the badge has neither RAM nor a second radio.
 | Link | Transport | Who speaks it | Carries |
 |------|-----------|---------------|---------|
 | L-A companion to wearable | BLE GATT | companion is the central | `hello`, `result_show`, `ping` |
-| L-B board link | Wi-Fi station plus local UDP | board is the local hub | `discover`, `offer`, `hello`, `view`, `view_ack`, `ping` |
+| L-B board link | Wi-Fi station plus local UDP (preferred), or BLE GATT | board is the local hub | `discover`, `offer`, `hello`, `view`, `view_ack`, `ping` |
 | L-C gateway to 106 | outbound HTTPS or MQTT | gateway only | scene requests, theme-indexed content |
 
 L-A is the existing `device-link-v1` link. L-B is the board link this branch
 adds; it reuses the same framing and the same JSON helpers, and it extends
 the message set with the reliability fields described in section 6.
+
+**What L-B fixes is the logical link, not the wire.** The contract fixes
+who initiates, who answers, which messages travel and which fields the
+reliability envelope carries. The transport is an implementation choice, and
+`components/board_link` is transport-independent by design: the platform
+layer only has to feed received bytes into the link and send the bytes the
+link hands to its send callback. A candidate transport therefore has to
+satisfy the same permission matrix and the same reliability envelope; it
+does not have to be Wi-Fi.
+
+Wi-Fi station plus local UDP is the preferred implementation, because it
+gives the hub a broadcast address and lets one board serve several badges
+without a separate connection per badge. BLE GATT is acceptable when the
+badge cannot be given a network association, and the cost of that choice is
+stated in section 9: BLE has no broadcast addressing, so the peer address in
+the link layer becomes a peer-key lookup, and the badge carries the L-A
+GATT server and the L-B peer role at the same time.
 
 ## 4. Permission matrix for `hello`
 
@@ -252,6 +269,26 @@ never impersonate a live echo from 106.
   transport-independent link layer plus the host simulation. The Wi-Fi
   station mode and the UDP socket belong to the platform layer, and the
   two-board hardware run comes next.
+- **The board transport is still to be chosen.** Wi-Fi station plus local
+  UDP is the preferred implementation, but it is not the only acceptable one.
+  Three networking questions have to be answered before the transport is
+  fixed: who is the AP when the venue has no reliable router, how the PSK
+  reaches the badge, and how many badges the hub really serves.
+- **If the board transport ends up being BLE GATT, two consequences follow.**
+  BLE has no broadcast addressing, so the peer address in the link layer
+  becomes a peer-key lookup instead of a network address. And the badge
+  carries the L-A GATT server and the L-B peer role at the same time, which
+  it has no RAM to spare for. Both are protocol-layer details and should be
+  settled before the transport is written, not after.
+- **The badge holds one BLE connection, and the code holds one handle.**
+  `CONFIG_BT_NIMBLE_MAX_CONNECTIONS` is 1 and `main/passport_link.c` keeps a
+  single global connection handle, so raising the limit alone buys nothing;
+  the handle has to become an array with a session per connection. This is
+  not a contention problem between two long-lived roles: the badge only
+  handles identity and short exchanges, so it releases the connection as
+  soon as the exchange finishes. What the platform layer has to guarantee is
+  the handover — the board disconnects before the companion connects — not a
+  second slot.
 - **The v1.2 device proof is still a draft.** The shape of the exchange is
   fixed in `device-access-spec.md`; the message names and byte layout land
   with device-link v1.2. The board link can carry the identity payload once
@@ -305,7 +342,9 @@ marker. A static answer is never presented as a live echo.
 
 | Version | Date | Change |
 |---------|------|--------|
+| v0.2.2 | 2026-12-27 | One BLE open item is added after a code-level review: the badge holds one BLE connection, and the code holds one handle, so raising the Kconfig limit alone buys nothing. It is framed as a handover the platform layer has to guarantee, not as slot contention between two long-lived roles |
+| v0.2.1 | 2026-12-26 | L-B is fixed as a logical link, not a wire: the board transport may be Wi-Fi station plus local UDP (preferred) or BLE GATT, and the three networking questions plus the BLE consequences are recorded as open items |
 | v0.2.0 | 2026-12-26 | The AI capability ladder and the board as the AI carrier, measurable participation metrics, the badge's resource floor, the delivery order: unify the protocol first, then close the smallest real loop |
 | v0.1.0 | 2026-12-26 | First draft: the three tiers, the link inventory, the `hello` and `result_show` permission matrices, the board link message set and reliability rules, the boundary prohibitions, the degradation markers, open items |
 
-*Last updated: 2026-12-26 · branch `docs/three-layer-ai-carrier`*
+*Last updated: 2026-12-27 · branch `docs/relax-board-link-transport`*
