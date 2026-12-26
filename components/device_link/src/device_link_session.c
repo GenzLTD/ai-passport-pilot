@@ -4,221 +4,9 @@
 #include <string.h>
 
 #include "device_link_frame.h"
+#include "device_link_json.h"
 
 #define DL_FRAME_CAP DL_FRAME_MAX_BYTES
-
-/* ---------------------------------------------------------------- JSON 读取 */
-
-static const char *find_sub(const char *hay, size_t hay_len, const char *needle)
-{
-    const size_t needle_len = strlen(needle);
-    if (needle_len == 0 || hay_len < needle_len) {
-        return NULL;
-    }
-    for (size_t i = 0; i + needle_len <= hay_len; i++) {
-        if (memcmp(hay + i, needle, needle_len) == 0) {
-            return hay + i;
-        }
-    }
-    return NULL;
-}
-
-static const char *skip_spaces(const char *p, const char *end)
-{
-    while (p < end && (*p == ' ' || *p == '\t')) {
-        p++;
-    }
-    return p;
-}
-
-static bool json_get_string(const char *json, size_t len, const char *key,
-                            char *out, size_t cap)
-{
-    if (json == NULL || out == NULL || cap == 0) {
-        return false;
-    }
-    out[0] = '\0';
-
-    char pattern[32];
-    snprintf(pattern, sizeof(pattern), "\"%s\"", key);
-    const char *p = find_sub(json, len, pattern);
-    if (p == NULL) {
-        return false;
-    }
-    const char *end = json + len;
-    p += strlen(pattern);
-    p = skip_spaces(p, end);
-    if (p >= end || *p != ':') {
-        return false;
-    }
-    p++;
-    p = skip_spaces(p, end);
-    if (p >= end || *p != '"') {
-        return false;
-    }
-    p++;
-
-    size_t written = 0;
-    while (p < end && *p != '"') {
-        if (*p == '\\' && p + 1 < end) {
-            p++;
-        }
-        if (written + 1 < cap) {
-            out[written++] = *p;
-        }
-        p++;
-    }
-    out[written] = '\0';
-    return true;
-}
-
-static bool json_get_number(const char *json, size_t len, const char *key, long *out)
-{
-    if (json == NULL || out == NULL) {
-        return false;
-    }
-    char pattern[32];
-    snprintf(pattern, sizeof(pattern), "\"%s\"", key);
-    const char *p = find_sub(json, len, pattern);
-    if (p == NULL) {
-        return false;
-    }
-    const char *end = json + len;
-    p += strlen(pattern);
-    p = skip_spaces(p, end);
-    if (p >= end || *p != ':') {
-        return false;
-    }
-    p++;
-    p = skip_spaces(p, end);
-
-    bool negative = false;
-    if (p < end && *p == '-') {
-        negative = true;
-        p++;
-    }
-    if (p >= end || *p < '0' || *p > '9') {
-        return false;
-    }
-    long value = 0;
-    while (p < end && *p >= '0' && *p <= '9') {
-        value = value * 10 + (*p - '0');
-        p++;
-    }
-    *out = negative ? -value : value;
-    return true;
-}
-
-/* "proto":[1] / "proto":[1,2] —— 只关心是否包含目标版本 */
-static bool json_proto_contains(const char *json, size_t len, long want)
-{
-    const char *p = find_sub(json, len, "\"proto\"");
-    if (p == NULL) {
-        return false;
-    }
-    const char *end = json + len;
-    p = skip_spaces(p + 7, end);
-    if (p >= end || *p != ':') {
-        return false;
-    }
-    p = skip_spaces(p + 1, end);
-    if (p >= end || *p != '[') {
-        return false;
-    }
-    p++;
-
-    while (p < end && *p != ']') {
-        if (*p >= '0' && *p <= '9') {
-            long value = 0;
-            while (p < end && *p >= '0' && *p <= '9') {
-                value = value * 10 + (*p - '0');
-                p++;
-            }
-            if (value == want) {
-                return true;
-            }
-            continue;
-        }
-        p++;
-    }
-    return false;
-}
-
-static bool json_get_string_array(const char *json, size_t len, const char *key,
-                                  char *out, size_t item_cap, uint8_t max_items,
-                                  uint8_t *count)
-{
-    if (count == NULL) {
-        return false;
-    }
-    *count = 0;
-
-    char pattern[32];
-    snprintf(pattern, sizeof(pattern), "\"%s\"", key);
-    const char *p = find_sub(json, len, pattern);
-    if (p == NULL) {
-        return false;
-    }
-    const char *end = json + len;
-    p = skip_spaces(p + strlen(pattern), end);
-    if (p >= end || *p != ':') {
-        return false;
-    }
-    p = skip_spaces(p + 1, end);
-    if (p >= end || *p != '[') {
-        return false;
-    }
-    p++;
-
-    while (p < end && *p != ']') {
-        p = skip_spaces(p, end);
-        if (p < end && *p == ',') {
-            p++;
-            continue;
-        }
-        if (p < end && *p == '"') {
-            p++;
-            char *slot = (*count < max_items) ? (out + (*count) * item_cap) : NULL;
-            size_t written = 0;
-            while (p < end && *p != '"') {
-                if (*p == '\\' && p + 1 < end) {
-                    p++;
-                }
-                if (slot != NULL && written + 1 < item_cap) {
-                    slot[written++] = *p;
-                }
-                p++;
-            }
-            if (slot != NULL) {
-                slot[written] = '\0';
-                if (written + 1 < item_cap) {
-                    slot[written] = '\0';
-                }
-            }
-            if (*count < max_items) {
-                (*count)++;
-            }
-            if (p < end) {
-                p++;
-            }
-            continue;
-        }
-        p++;
-    }
-    return true;
-}
-
-/* UTF-8 码点计数：只数非续字节，用于「字符数」限制而非字节数 */
-static size_t utf8_chars(const char *text)
-{
-    size_t chars = 0;
-    for (const unsigned char *p = (const unsigned char *)text; *p != 0; p++) {
-        if ((*p & 0xC0) != 0x80) {
-            chars++;
-        }
-    }
-    return chars;
-}
 
 /* --------------------------------------------------------------- 状态与发送 */
 
@@ -363,7 +151,7 @@ static void fault(dl_session_t *session)
 static void handle_hello(dl_session_t *session, const char *frame, size_t len)
 {
     char id[16];
-    json_get_string(frame, len, "m", id, sizeof(id));
+    dl_json_get_string(frame, len, "m", id, sizeof(id));
     session->faults = 0;
     send_hello_ack(session, id);
     set_state(session, DL_STATE_BOUND);
@@ -372,7 +160,7 @@ static void handle_hello(dl_session_t *session, const char *frame, size_t len)
 static bool result_payload_valid(dl_session_t *session, const char *frame, size_t len)
 {
     char kind[32];
-    if (!json_get_string(frame, len, "kind", kind, sizeof(kind))) {
+    if (!dl_json_get_string(frame, len, "kind", kind, sizeof(kind))) {
         return false;
     }
     if (strcmp(kind, "jobfair.checkin") != 0 && strcmp(kind, "jobfair.nearby") != 0 &&
@@ -380,14 +168,14 @@ static bool result_payload_valid(dl_session_t *session, const char *frame, size_
         return false;
     }
 
-    if (utf8_chars(session->display.headline) > DL_HEADLINE_MAX_CHARS) {
+    if (dl_json_utf8_chars(session->display.headline) > DL_HEADLINE_MAX_CHARS) {
         return false;
     }
     if (session->display.line_count > DL_MAX_LINES) {
         return false;
     }
     for (uint8_t i = 0; i < session->display.line_count; i++) {
-        if (utf8_chars(session->display.lines[i]) > DL_LINE_MAX_CHARS) {
+        if (dl_json_utf8_chars(session->display.lines[i]) > DL_LINE_MAX_CHARS) {
             return false;
         }
     }
@@ -401,7 +189,7 @@ static void handle_result_show(dl_session_t *session, const char *frame, size_t 
                                uint32_t now_ms)
 {
     char id[16];
-    json_get_string(frame, len, "m", id, sizeof(id));
+    dl_json_get_string(frame, len, "m", id, sizeof(id));
 
     if (session->state == DL_STATE_SHOWING) {
         send_err(session, DL_ERR_BUSY);
@@ -416,13 +204,13 @@ static void handle_result_show(dl_session_t *session, const char *frame, size_t 
 
     dl_display_t next;
     memset(&next, 0, sizeof(next));
-    json_get_string(frame, len, "headline", next.headline, sizeof(next.headline));
-    json_get_string(frame, len, "status", next.status, sizeof(next.status));
-    json_get_string_array(frame, len, "lines", &next.lines[0][0],
+    dl_json_get_string(frame, len, "headline", next.headline, sizeof(next.headline));
+    dl_json_get_string(frame, len, "status", next.status, sizeof(next.status));
+    dl_json_get_string_array(frame, len, "lines", &next.lines[0][0],
                           sizeof(next.lines[0]), DL_MAX_LINES, &next.line_count);
 
     long ttl = 0;
-    if (!json_get_number(frame, len, "ttl_s", &ttl)) {
+    if (!dl_json_get_number(frame, len, "ttl_s", &ttl)) {
         ttl = 0;
     }
     next.ttl_s = ttl > 0 ? (uint32_t)ttl : 0;
@@ -527,8 +315,8 @@ void dl_session_handle_frame(dl_session_t *session, const char *frame, size_t le
 
     long version = 0;
     char type[24];
-    if (!json_get_number(frame, len, "v", &version) ||
-        !json_get_string(frame, len, "t", type, sizeof(type))) {
+    if (!dl_json_get_number(frame, len, "v", &version) ||
+        !dl_json_get_string(frame, len, "t", type, sizeof(type))) {
         send_err(session, DL_ERR_BAD_JSON);
         fault(session);
         return;
@@ -541,7 +329,7 @@ void dl_session_handle_frame(dl_session_t *session, const char *frame, size_t le
     }
 
     if (strcmp(type, "hello") == 0) {
-        if (!json_proto_contains(frame, len, DL_PROTO_VERSION)) {
+        if (!dl_json_proto_contains(frame, len, DL_PROTO_VERSION)) {
             send_err(session, DL_ERR_PROTO_UNSUPPORTED);
             set_state(session, DL_STATE_FAULT);
             return;
@@ -557,7 +345,7 @@ void dl_session_handle_frame(dl_session_t *session, const char *frame, size_t le
 
     if (strcmp(type, "ping") == 0) {
         char id[16];
-        json_get_string(frame, len, "m", id, sizeof(id));
+        dl_json_get_string(frame, len, "m", id, sizeof(id));
         send_pong(session, id);
         return;
     }

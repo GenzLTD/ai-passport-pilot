@@ -114,7 +114,9 @@ surface small, which matters on a device with 8 MB of Flash.
 ## 5. The local link between the board and the badge
 
 This is the same work as the board link in issue #12, and it is described here
-because the two are one path.
+because the two are one path. The role semantics of the three tiers — who may
+send `hello` and `result_show` on this link, and what each side may carry —
+are in `three-layer-role-contract.md`.
 
 **Transport.** The badge joins the board's Wi-Fi network as a station, and the
 two exchange UDP datagrams on the local network. No router, no cloud, no

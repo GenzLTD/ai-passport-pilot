@@ -186,6 +186,7 @@ run_static_checks() {
             -Icomponents/device_link/include -I"${test_dir}/include" \
             tests/test_device_link_session.c \
             components/device_link/src/device_link_session.c \
+            components/device_link/src/device_link_json.c \
             components/device_link/src/device_link_frame.c \
             -o "${test_dir}/test_device_link_session"
         "${test_dir}/test_device_link_session"
@@ -194,6 +195,25 @@ run_static_checks() {
             tests/test_device_link_uuids.c components/device_link/src/device_link_uuids.c \
             -o "${test_dir}/test_device_link_uuids"
         "${test_dir}/test_device_link_uuids"
+    fi
+    # 板间链路（穿戴终端 ↔ 高资源实验板）：纯 C，无 IDF/Arduino 依赖。
+    # 单元测试 + 10% 丢包 + 1% 重复的主机仿真。
+    if [[ -f components/board_link/src/board_link.c ]]; then
+        "${CC:-cc}" -std=c11 -Wall -Wextra -Werror \
+            -Icomponents/board_link/include -Icomponents/device_link/include \
+            tests/test_board_link.c components/board_link/src/board_link.c \
+            components/device_link/src/device_link_json.c \
+            components/device_link/src/device_link_frame.c \
+            -o "${test_dir}/test_board_link"
+        "${test_dir}/test_board_link"
+        "${CC:-cc}" -std=c11 -Wall -Wextra -Werror \
+            -Icomponents/board_link/include -Icomponents/device_link/include -Itests \
+            tests/test_board_link_sim.c tests/board_link_sim.c \
+            components/board_link/src/board_link.c \
+            components/device_link/src/device_link_json.c \
+            components/device_link/src/device_link_frame.c \
+            -o "${test_dir}/test_board_link_sim"
+        "${test_dir}/test_board_link_sim"
     fi
     "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -Icomponents/bsp/src \
         tests/test_bsp_display_rounding.c components/bsp/src/bsp_display_rounding.c \
