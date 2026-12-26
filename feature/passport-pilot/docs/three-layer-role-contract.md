@@ -2,7 +2,7 @@
   <a href="three-layer-role-contract.zh_CN.md">简体中文</a> · <strong>English</strong>
 </p>
 
-# Three-Layer Role Contract — wearable, gateway, companion v0.1.0
+# Three-Layer Role Contract — wearable, gateway, companion v0.2.0
 
 > **Status:** Draft · for member review
 > **Branch:** `feat/board-link`
@@ -30,17 +30,86 @@ Two rules hold everywhere below:
 2. **The badge is a terminal.** It presents a lookup key and renders what it
    is given. It never becomes a network client toward the cloud.
 
+A third rule follows from the two, and section 2.1 states it in full:
+
+3. **The board carries the AI.** A result the badge shows was shaped by the
+   board, not decided by the badge. The badge is a renderer; the board is
+   where the work that the badge cannot do happens.
+
 ## 2. The three tiers
 
 | Tier | Device | Job | Must never hold |
 |------|--------|-----|-----------------|
 | Wearable terminal | AI Passport (ESP32-C3, no PSRAM) | Presence, identity credential, local content, rendering | A login token, a resume, a phone number, a cloud session |
-| High-resource board | M5StickS3, later CoreS3-Lite (ESP32-S3, PSRAM) | Local hub, aggregation, cache, cloud access, richer UI | The badge's identity fields forwarded verbatim |
+| High-resource board | M5StickS3, later CoreS3-Lite (ESP32-S3, PSRAM) | Local hub, aggregation, cache, cloud access, the AI carrier tier, richer UI | The badge's identity fields forwarded verbatim |
 | Harmony companion | HarmonyOS phone (ImartOS) | Business orchestration and full-scene display | The badge's device credentials |
 
 The gateway is the only tier that opens an outbound connection to 106. The
 wearable keeps `PASSPORT_ENTRY_URL` and nothing else. The companion holds the
 user's account session.
+
+### 2.1 The AI capability ladder
+
+The badge is an ESP32-C3 with 8 MB of Flash and no PSRAM. It cannot host a
+model that talks. Whatever "AI" means on the badge is therefore not a model:
+it is a fixed set of templates, an offline set and a rule engine. That is
+useful, but it is a **degraded persona**, and the contract has to say so — or
+the badge ends up pretending to be generative, the way a static offline build
+pretended to be dynamic.
+
+The AI capability is a ladder, and each tier answers a different question.
+
+| Tier | What it is | What it decides | Visible marker |
+|-------|-----------|------------------|----------------|
+| 106 cloud AI | The real model, behind the authoritative services | Facts: identity, trust, MBTI, match, the scene, the verse for this theme | none; this is the normal path |
+| Board local model | A small on-device model on the M5, loaded only when 106 is unreachable | Shape and style: which three lines, how to compress the context, how to phrase the fallback | the board log names the tier that served the request |
+| Badge offline persona | Templates plus the offline set plus rules | Nothing factual; only a fixed fallback | `offline` on screen |
+
+Two rules keep the ladder safe.
+
+**The authority does not move down the ladder.** A tier may reformat,
+compress, cache or style a result. A tier may not decide a fact. Identity,
+trust, MBTI, the match and the scene stay at 106. A local model on the board
+may produce text that 106 did not produce only when that text is labelled as
+fallback. A board that "decides on its own" is not a degraded cloud; it is a
+hallucinating one.
+
+**The badge never calls the model.** The badge has no model and no network
+client. Its AI is a lookup into a template set. That is the real difference
+between the tiers: not the link, but what each tier is allowed to do with
+what arrives.
+
+### 2.2 Making the board's participation measurable
+
+"The board participates" is not a reviewable statement. It has to be
+observable, otherwise the three tiers collapse back into a phone with two
+peripherals.
+
+At least one piece of semantic work that the badge cannot do must complete on
+the board, and the board must record it. The candidates, in order of value:
+
+1. **Context assembly.** The 106 answer is larger than the display shape.
+   Choosing and compressing it into that shape is a semantic decision, and it
+   is the one the badge is worst placed to make.
+2. **Selection.** Which verse, which three lines, which status word, for
+   this theme and this person.
+3. **Fallback phrasing.** When 106 is unreachable, the board produces a
+   degraded rendering that is clearly marked, instead of the badge replaying
+   a static branch.
+
+The board log must record, per request: the tier that served it, the input
+length, the output length and whether the cache was hit. A board that merely
+forwards a JSON body is not participating, and this contract has nothing to
+enforce against it.
+
+### 2.3 The badge's resource floor
+
+Two rules, because the badge has neither RAM nor a second radio.
+
+- The badge's Wi-Fi station mode and its NimBLE stack are to be treated as
+  mutually exclusive at run time, not as two concurrent subsystems.
+- The badge parses only the display shape. A board that widens the shape to
+  save itself some work has moved cost onto the device that cannot afford it.
 
 ## 3. Link inventory
 
@@ -150,6 +219,10 @@ These apply to every link and to every tier.
 - The gateway never forwards the badge's identity fields verbatim. It may
   look a badge up by its peer key; it may not relay a person's details.
 - The badge stores a received view only until its time to live expires.
+- A local model may shape a result; it may not decide a fact. Identity,
+  trust, MBTI, the match and the scene stay at 106.
+- The badge's offline persona is labelled offline everywhere it appears, and
+  is never presented as a live echo.
 
 The board link enforces the display shape in code: the gateway builds the
 frame from a bounded structure, and the wearable's parser copies only the
@@ -164,6 +237,7 @@ Every tier that shows content it did not generate must say so.
 |-----------|--------|
 | The board link is not bound, or the view expired | the view is not live; the badge shows the offline marker |
 | 106 is unreachable from the gateway | the gateway shows the degraded marker |
+| 106 is unreachable and the board serves from its local model | the result is labelled local; the badge shows the degraded marker |
 | The badge has no network at all | the badge plays its offline content and marks it offline |
 
 A view counts as live only when the link is bound and the time to live has
@@ -186,11 +260,52 @@ never impersonate a live echo from 106.
   routes before it can fetch.
 - **Flash encryption on the board is a release concern.** The device
   credential persists its private key in plain NVS today.
+- **The AI carrier tier is not implemented.** The board is named as the
+  carrier in section 2.1 and the participation metrics in section 2.2 are
+  not yet produced by any code. Until they are, the three layers are a
+  routing chain and not yet a division of labour.
+- **The local model is not selected.** Which model runs on the board, how it
+  is packaged, and how it is loaded only when 106 is unreachable, are open.
+  The contract fixes the tier and the rules; the choice is a later decision.
 
-## 10. Version history
+## 10. Delivery order: unify the protocol, then close the loop
+
+Two rules decide how this project is built, and they come in this order.
+
+**First, unify the protocol before adding behaviour.** `device-link-v1` v1.2
+and the board link are one wire contract with two topologies. Every new play
+reuses them. A play that needs a new message adds it to the contract first,
+with a test vector, and only then writes the firmware. Two protocol stacks
+is the failure mode this document exists to prevent.
+
+**Then close the smallest loop that is real.** The loop is not a screen flow.
+It is a round trip: a badge meets a board, the board asks 106, 106 answers
+with something that depends on the state of the world, the companion presents
+it, the answer goes back to 106, and the next visit sees it. A loop that ends
+at the badge's own screen is a demo, not a product.
+
+The smallest loop that counts is the six-domain scene: two people meet at a
+gate, the badge and the board exchange an identity, 106 draws a verse for
+the theme, the companion offers three answers, the choice is written back to
+106, and the next gate remembers it.
+
+| Step | What happens | Acceptance |
+|------|--------------|------------|
+| 1. Touch | The badge binds to the board over L-B | The bind survives a reboot and a re-offer |
+| 2. Fetch | The board pulls a theme-indexed scene from 106 over L-C | The scene differs between two themes |
+| 3. Choose | The companion shows three lines and one status word | The payload fits the display shape |
+| 4. Write back | The choice reaches 106 and is stored | 106 reads back the same choice |
+| 5. Return | The next gate sees the earlier choice | The echo is visible to the next visitor |
+
+When 106 is unreachable the loop still closes, but it closes **degraded**:
+the board serves what it can and labels it, the badge shows the offline
+marker. A static answer is never presented as a live echo.
+
+## 11. Version history
 
 | Version | Date | Change |
 |---------|------|--------|
+| v0.2.0 | 2026-12-26 | The AI capability ladder and the board as the AI carrier, measurable participation metrics, the badge's resource floor, the delivery order: unify the protocol first, then close the smallest real loop |
 | v0.1.0 | 2026-12-26 | First draft: the three tiers, the link inventory, the `hello` and `result_show` permission matrices, the board link message set and reliability rules, the boundary prohibitions, the degradation markers, open items |
 
-*Last updated: 2026-12-26 · branch `feat/board-link`*
+*Last updated: 2026-12-26 · branch `docs/three-layer-ai-carrier`*
