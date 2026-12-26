@@ -2,7 +2,7 @@
   <a href="106-gateway-consensus-proposal.zh_CN.md">简体中文</a> · <strong>English</strong>
 </p>
 
-# 106 Mothership ↔ M5 StickS3 Gateway ↔ AI Passport — Integration Consensus Proposal v0.1.0
+# 106 Mothership ↔ M5 StickS3 Gateway ↔ AI Passport — Integration Consensus Proposal v0.1.1
 
 > **Status:** Proposal · for member review and consensus
 > **Scope:** architecture and delivery order for `ai-passport-pilot`, `m5stack-cores3-lite`, `looma-zervi` / 106, and the HarmonyOS companion (`ImartOS`)
@@ -58,10 +58,13 @@ agreed path so that future reviews do not diverge again.
   `board_link.h` states "authority stays on 106" and
   `BL_ROLE_GATEWAY` aggregates badges toward 106. This is the same architecture
   described in `device-access-spec.md`.
-- Current firmware boots `verse_app` only and does not call
+- ~~Current firmware boots `verse_app` only and does not call
   `passport_link_start()`; the old `identity_app.c` did. BLE advertising is
   therefore not active in the latest build and the Harmony companion cannot
-  discover the badge.
+  discover the badge.~~ **(fixed by PR #20)** `passport_link_start(s_short_id)`
+  is back in `verse_app_start()`, and the new static contract
+  `tests/test_link_start_contract.py` guards against losing it again; COM5
+  hardware verification is still outstanding.
 - Current M5 firmware is still a BLE peripheral advertising a `Passport-*`
   identity; it is not yet a WiFi/BLE gateway. The ESP32-S3 hardware supports
   WiFi + BLE, so this is an implementation gap, not a hardware limit.
@@ -74,7 +77,7 @@ agreed path so that future reviews do not diverge again.
 | # | Decision | Meaning |
 |---|----------|---------|
 | D1 | Networked AI is the primary product loop | Offline content is a fallback, not the product. |
-| D2 | Keep four roles separate | 106 holds authority and AI; M5 is the gateway/compute/UI hub; AI Passport is the low-power identity/proximity terminal; Harmony is account and long-form orchestration. |
+| D2 | Keep four roles separate | 106 holds authority and the cloud AI; M5 is the gateway, the **AI carrier tier** and the rich-interaction hub; AI Passport is the low-power identity/proximity terminal plus the offline persona fallback; Harmony handles account and long-form orchestration. **The authority does not move down**: a tier may shape, compress, cache or style a result, but it may not decide a fact; M5 participation must be measurable (see `three-layer-role-contract` section 2.2). |
 | D3 | The badge does not connect to 106 directly | It consumes `result_show` from the gateway (M5) or Harmony link; this is a design choice for power/security, not a prohibition on networking the system. |
 | D4 | L-C (gateway -> 106) is a first-class deliverable | The proposal treats 106 integration endpoints and the gateway as required deliverables in this order. |
 | D5 | One wire path | Reuse `device-link-v1` framing and `result_show` display contract; do not invent a parallel protocol for each play. |
@@ -124,9 +127,18 @@ agreed path so that future reviews do not diverge again.
    `PASSPORT_ENTRY_URL`; verify from 106 and from a real phone/NTAG.
 2. **Phase 2 (P0):** ship `/v1/jobfair/passport/view` and verify JSON limits
    and a visible `result_show` summary on the badge.
-3. **Phase 3 (P0):** restore BLE link advertising in the badge boot path and
-   turn M5 into a gateway: BLE central to badges + WiFi HTTPS client to 106;
-   run three consecutive golden-path demos.
+3. **Phase 3 (P0):** ~~restore BLE link advertising in the badge boot path~~
+   (landed by PR #20, hardware check pending); turn M5 into a gateway: the
+   **board-side transport is still to be chosen** (both candidates and their
+   costs are in section 8, question 2), and the gateway side has to carry
+   multi-badge aggregation, the 106 outbound connection and the AI carrier
+   tier at once; run three consecutive golden-path demos. **The first
+   end-to-end business acceptance scenario is the six-domain scene**: touch,
+   board link, 106 draws a verse for the theme or an AI half-verse, Harmony
+   offers three answers, the choice is written back to 106 as a cross-gate
+   echo. When 106 is unreachable the loop still closes, but it closes
+   degraded (`degraded` / `offline`); a static answer is never passed off as
+   a live echo.
 4. **Phase 4 (P1):** choose HMAC PoP vs P-256 device credential, configure
    signal secrets only when signals are needed, and add the Harmony
    long-content/account view.
@@ -155,9 +167,30 @@ deliverable.
 1. Credential verifier: enroll the gateway into looma's existing HMAC PoP
    system, or expand looma to verify P-256 device credentials from
    `device-access-spec`?
-2. Gateway local link for MVP: BLE GATT central (reuse existing UUID/framing,
-   fastest) and later WiFi/UDP or ESP-NOW for multi-badge venues? The contract
-   should name the MVP choice explicitly.
+2. **Board transport and networking for the MVP.** This is not a "BLE or
+   WiFi" routing question — the routing choice alone is not the shortcut;
+   moving the networking questions out of the document is. Three things have
+   to be settled: **(a) who is the AP** — there is no reliable router on site,
+   so does M5 run a SoftAP as the local hub, or does the badge join a public
+   WiFi network? **(b) how does the PSK reach the badge** — baked in at
+   factory (conflicts across several M5s), or written to NVS on site (by
+   whom: the card-provisioning flow, a phone)? **(c) the concurrency
+   limit** — the 8-slot hub is a paper number, and M5 has to run SoftAP,
+   DHCP, the UDP hub, a BLE central and an STA client to 106 at once, so
+   start by validating four.
+
+   Transport candidates and their costs: **Wi-Fi station plus UDP** — the
+   established direction for `components/board_link`, but both ends need a
+   new transport, and the badge additionally needs provisioning and PSK
+   management, with Wi-Fi and NimBLE competing for a device that has no
+   PSRAM; **BLE GATT** — `board_link` is transport-independent, so the
+   transport can change without redoing the protocol layer, but M5 has to
+   become a central instead of a peripheral, the badge has to serve L-A as a
+   GATT server while acting as the L-B peer, and BLE has no broadcast
+   addressing, so `peer_addr` has to become a peer-key lookup.
+
+   **Reviewers are asked to settle the three networking questions and how
+   the transport is accepted, not to pre-select one.**
 3. `/j/` URL shape: per-event path `/j/<event_id>` compiled per event, or a
    generic `/j/` page with event resolution? Who owns event id provisioning
    for NTAG batches?
@@ -179,4 +212,5 @@ deliverable.
 
 | Version | Date | Change |
 |---|---|---|
+| v0.1.1 | 2026-12-26 | Revised per review: the section 2.3 BLE advertising defect is marked as fixed by PR #20; D2 gains M5 as the AI carrier tier, the authority does not move down, and participation must be measurable; section 6 Phase 3 drops the completed BLE restore, leaves the transport open and takes the six-domain scene as the first end-to-end acceptance scenario; section 8 question 2 becomes the three networking questions plus the transport candidates and their costs |
 | v0.1.0 | 2026-12-26 | Initial consensus proposal: 106 dual-service facts, four seams, interface shapes, delivery order, acceptance and open decisions |
