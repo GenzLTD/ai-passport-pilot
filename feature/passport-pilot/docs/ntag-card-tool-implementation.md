@@ -45,7 +45,7 @@ recompile it for every card.
 {
   "version": 1,
   "fields": {
-    "entry_url": "https://api.szbaolent.com",
+    "entry_url": "https://api.szbolent.com",
     "short_id": "defc"
   },
   "ndef": {

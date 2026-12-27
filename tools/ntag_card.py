@@ -52,7 +52,7 @@ NDEF_NAME = "ndef.bin"
 MANIFEST_VERSION = 1
 
 # The default entry URL, matching PASSPORT_ENTRY_URL in main/passport_link.h.
-DEFAULT_ENTRY_URL = "https://api.szbaolent.com"
+DEFAULT_ENTRY_URL = "https://api.szbolent.com"
 
 # The fields the tag may carry. Anything else is refused.
 ALLOWED_FIELDS = ("entry_url", "short_id")
