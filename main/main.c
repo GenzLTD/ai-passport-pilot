@@ -17,6 +17,11 @@
 #include "freertos/queue.h"
 #include "freertos/task.h"
 
+#ifdef PASSPORT_COEX_PROBE
+#include "coex_probe_platform.h"
+#include "passport_link.h"
+#endif
+
 static const char *TAG = "app";
 
 #define INPUT_QUEUE_DEPTH 8
@@ -141,6 +146,15 @@ void app_main(void) {
             ESP_LOGW(TAG, "verse UI task create failed");
             s_link_task = NULL;
         }
+#ifdef PASSPORT_COEX_PROBE
+        /* 共存测量只在实验构建里启用：它会拉起 Wi-Fi 协议栈并持续发 ESP-NOW，
+         * 这是测量行为，不是产品行为，因此不进主固件的默认路径。 */
+        coex_probe_set_link_state_provider(passport_link_connected);
+        const esp_err_t probe_err = coex_probe_start();
+        if (probe_err != ESP_OK) {
+            ESP_LOGE(TAG, "coex probe start failed: %s", esp_err_to_name(probe_err));
+        }
+#endif
     } else {
         ESP_LOGE(TAG, "LVGL 锁超时，应用未就绪");
     }

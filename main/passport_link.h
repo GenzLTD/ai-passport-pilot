@@ -40,6 +40,9 @@ esp_err_t passport_link_start(const char *short_id);
 /* 当前链路状态，供 UI 查询 */
 dl_state_t passport_link_state(void);
 
+/* 当前是否有一条已建立的 BLE 连接。共存探针用它把堆采样与链路状态对齐。 */
+bool passport_link_connected(void);
+
 /* 最近一次显示内容是否仍在 TTL 内 */
 bool passport_link_display_valid(void);
 
