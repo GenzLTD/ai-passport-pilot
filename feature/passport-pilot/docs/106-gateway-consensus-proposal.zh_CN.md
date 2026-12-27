@@ -23,6 +23,7 @@
 - 招聘会签到路由存在：`/v1/jobfair/check-in/visitor` 返回 `400`（校验错误，非 `404`）；其余护照端点均在。
 - `https://api.szbolent.com/v1/poetry/browse` 返回 `200`，探测时包含 77,675 首在线诗词数据。
 - 鸿蒙页面正在使用的 `GET /v1/device-link/result?kind=jobfair.checkin&short_id=defc` 当前返回 `404`；这是缺少适配端点，不是 106 没有设备通道。
+- **2026-12-27 复探：** `GET /v1/jobfair/passport/view?short_id=defc` 已返回 `200`，且响应体已是 `result_show` 形态：`{"headline":"未找到入场记录","kind":"jobfair.checkin","lines":[],"status":"empty","ttl_s":30}`。显示上限全部成立 —— kind 在白名单内、headline 7 字符、lines 为空、ttl_s 为 30。`short_id` 校验与 `^[A-Za-z0-9]{4,32}$` 一致：`PASSPORT-defc` 返回 `400`，`defc` / `DEFC` / `a1b2c3` 返回 `200`。legacy `/v1/device-link/result` 仍返回 `404`，这正是网关保留它作为回退的理由。
 
 ### 2.2 母舰已有承接部件
 
@@ -73,16 +74,19 @@
 
 ### 5.2 `GET /v1/jobfair/passport/view?short_id=<id>`
 
+**状态：已交付，2026-12-27 实测。** 端点返回 `200`，响应体已满足下列上限。剩下的是真机牌机上的端到端确认，不是端点本身。
+
 - 返回已压成 `result_show` 形态的小 JSON：
   `kind = "jobfair.checkin"`，`headline` ≤ 24 字符，`lines` ≤ 3 行 × 20 字符，`status` ≤ 16 字符，`ttl_s` 在 30–600 之间。
-- 内容由现有签到/绑定/匹配状态汇总；未签到或无效输入返回明确的空/降级状态，不得伪造数据。
+- 内容由现有签到/绑定/匹配状态汇总；未签到或无效输入返回明确的空/降级状态，不得伪造数据。探测已确认这一点：未知 `short_id` 返回 `status = "empty"` 且 `lines` 为空，不编造内容。
 - 除约定摘要外不带 PII。第一版可限流且只读；接缝 4 定案后加网关凭据保护。
 - M5 网关（或鸿蒙调试页）调用该端点，再把载荷作为 `result_show` 转发给牌机。
+- `short_id` 形态非法返回 `400`，与 §5.1 的 `^[A-Za-z0-9]{4,32}$` 规则一致。
 
 ## 6. 交付顺序
 
 1. **阶段 1（P0，成本最低）：** 交付 `/j/` 落地页并对齐 `PASSPORT_ENTRY_URL`；从 106 本机、真实手机/NTAG 验证。
-2. **阶段 2（P0）：** 交付 `/v1/jobfair/passport/view`，验证 JSON 显示上限，并让牌机屏幕出现可见的 `result_show` 摘要。
+2. **阶段 2（P0）：** ~~交付 `/v1/jobfair/passport/view`~~ **已交付** —— 2026-12-27 实测返回 `200`，响应体已是 `result_show` 形态且显示上限全部成立。本阶段剩下的是后半段：让牌机屏幕出现可见的 `result_show` 摘要。M5 网关（m5stack-cores3-lite PR #1）与鸿蒙页面（ImartOS PR #3）现已都调用该端点，并回退到仍返回 `404` 的 legacy `/v1/device-link/result`。
 3. **阶段 3（P0）：** ~~在牌机启动链路恢复 BLE 广播~~（已由 PR #20 落地，待真机复核）；把 M5 改成网关：**板侧传输层待选**（两种方案与各自成本见 §8 问题 2），网关侧需同时承载多牌聚合、106 出站连接与 AI 承载；连续三次真机黄金路径演示。**首个端到端业务验收场景定为六域动态互动**：碰一碰 → 板间链路 → 106 按主题取诗 / AI 半诗 → 鸿蒙三选 → 写回 106 形成跨门回声。断网时闭环仍要闭，但闭的是降级态（标 `degraded` / `offline`），静态答案不得冒充实时回声。
 4. **阶段 4（P1）：** 选定 HMAC PoP 或 P-256 设备凭据；只在需要信号时配置信号密钥；补齐鸿蒙长内容/账号视图。
 

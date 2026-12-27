@@ -32,6 +32,15 @@ agreed path so that future reviews do not diverge again.
   `GET /v1/device-link/result?kind=jobfair.checkin&short_id=defc`, currently
   returns `404`; it is a missing adapter endpoint, not evidence that 106 lacks
   a device channel.
+- **Probed again 2026-12-27:** `GET /v1/jobfair/passport/view?short_id=defc`
+  now returns `200` with a `result_show`-shaped body:
+  `{"headline":"<no check-in record found>","kind":"jobfair.checkin",
+  "lines":[],"status":"empty","ttl_s":30}`. The limits hold — `kind` is in
+  the whitelist, `headline` is 7 characters, `lines` is empty, `ttl_s` is 30.
+  `short_id` validation matches `^[A-Za-z0-9]{4,32}$`: `PASSPORT-defc`
+  returns `400`, while `defc` / `DEFC` / `a1b2c3` return `200`. The legacy
+  `/v1/device-link/result` still returns `404`, which is why the gateway
+  keeps it as a fallback.
 
 ### 2.2 Mothership building blocks already exist
 
@@ -110,23 +119,35 @@ agreed path so that future reviews do not diverge again.
 
 ### 5.2 `GET /v1/jobfair/passport/view?short_id=<id>`
 
+**Status: shipped and probed on 2026-12-27.** The endpoint returns `200`
+with a body that already satisfies the limits below. What remains is the
+end-to-end check on a real badge, not the endpoint itself.
+
 - Returns a small JSON object already shaped for `result_show`:
   `kind = "jobfair.checkin"`, `headline` <= 24 chars, `lines` <= 3 x 20 chars,
   `status` <= 16 chars, `ttl_s` in 30-600.
 - Content is derived from existing check-in/bind/match state; a missing or
   invalid check-in returns an explicit empty/degraded state, not fabricated
-  data.
+  data. The probe confirmed this: an unknown `short_id` returns
+  `status = "empty"` with an empty `lines`, not invented content.
 - No PII beyond the agreed display summary. First version can be rate-limited
   and read-only; protect it with gateway credential when seam 4 is resolved.
 - The M5 gateway (or Harmony debug page) calls this endpoint and forwards the
   payload to the badge as `result_show`.
+- An invalid `short_id` shape is rejected with `400`, matching the
+  `^[A-Za-z0-9]{4,32}$` rule in section 5.1.
 
 ## 6. Delivery order
 
 1. **Phase 1 (P0, lowest cost):** ship `/j/` landing page and align
    `PASSPORT_ENTRY_URL`; verify from 106 and from a real phone/NTAG.
-2. **Phase 2 (P0):** ship `/v1/jobfair/passport/view` and verify JSON limits
-   and a visible `result_show` summary on the badge.
+2. **Phase 2 (P0):** ~~ship `/v1/jobfair/passport/view`~~ **shipped** —
+   probed 2026-12-27, returns `200` with a `result_show`-shaped body whose
+   limits hold. What is still open is the second half of the phase:
+   verify a visible `result_show` summary on the badge. The M5 gateway
+   (m5stack-cores3-lite PR #1) and the Harmony page (ImartOS PR #3) both
+   call this endpoint now and fall back to the legacy
+   `/v1/device-link/result`, which still returns `404`.
 3. **Phase 3 (P0):** ~~restore BLE link advertising in the badge boot path~~
    (landed by PR #20, hardware check pending); turn M5 into a gateway: the
    **board-side transport is still to be chosen** (both candidates and their
