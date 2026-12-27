@@ -1,11 +1,17 @@
 name: Firmware checks
 
+# The master branch ruleset lists "ESP-IDF 5.5.3 firmware" as a required
+# status check. A check that never reports can never satisfy a required
+# check, so a path filter on the pull_request trigger left every
+# documentation-only pull request permanently BLOCKED with
+# `Required status check "ESP-IDF 5.5.3 firmware" is expected`.
+# The pull_request trigger therefore runs unconditionally: the firmware is
+# built and verified for every pull request, including documentation-only
+# ones. The filter is kept on the push trigger only, where the pull request
+# run already acted as the merge gate and the push run is a second
+# confirmation that should not be paid for by documentation-only merges.
 on:
   pull_request:
-    paths-ignore:
-      - "docs/**"
-      - "skills/**"
-      - "*.md"
   push:
     branches:
       - master
