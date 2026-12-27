@@ -29,6 +29,15 @@ idf_component_register(
     REQUIRES bsp consensus identity_store passport_card stance verse_life verse_archive esp_timer nvs_flash device_link bt device_cred
 )
 
+set(PASSPORT_ENTRY_URL "" CACHE STRING
+    "Entry URL shown and written to NTAG (overrides the built-in default)")
+
 target_compile_definitions(${COMPONENT_LIB} PRIVATE
     PASSPORT_LINK_FW_TAG="passport-pilot/${PASSPORT_GIT_SHA}"
 )
+
+if(PASSPORT_ENTRY_URL)
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE
+        PASSPORT_ENTRY_URL="${PASSPORT_ENTRY_URL}"
+    )
+endif()

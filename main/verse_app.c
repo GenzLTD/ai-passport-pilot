@@ -18,6 +18,7 @@
 // NTAG213 payload stays entry_url + short_id.
 #include "verse_app.h"
 
+#include "bsp_audio.h"
 #include "bsp_display.h"
 #include "bsp_button.h"
 #include "ui_pixel.h"
@@ -53,6 +54,10 @@ typedef enum {
 static lv_obj_t *s_screen[VERSE_PAGE_COUNT];
 static lv_obj_t *s_label[VERSE_PAGE_COUNT];
 static verse_page_t s_page = VERSE_PAGE_ENTRY;
+static lv_obj_t *s_screen_link;
+static lv_obj_t *s_label_link;
+static bool s_link_visible;
+static verse_page_t s_page_before_link = VERSE_PAGE_ENTRY;
 
 static VlState s_state;
 static verse_archive_record_t s_archive;
@@ -64,6 +69,20 @@ static uint8_t s_family;
 static uint8_t s_talent;
 static unsigned s_cursor;
 static unsigned s_result_option;
+static unsigned s_mbti_index;
+static unsigned s_settings_cursor;
+static unsigned s_volume = 80u;
+static unsigned s_screen_off_s = 60u;
+static bool s_sync_confirm;
+static bool s_backlight_on = true;
+static bool s_has_active_life;
+static int64_t s_last_input_us;
+
+static const char *const MBTI_TYPES[] = {
+    "", "ISTJ", "ISFJ", "INFJ", "INTJ", "ISTP", "ISFP", "INFP", "INTP",
+    "ESTP", "ESFP", "ENFP", "ENTP", "ESTJ", "ESFJ", "ENFJ", "ENTJ",
+};
+#define MBTI_TYPE_COUNT (sizeof(MBTI_TYPES) / sizeof(MBTI_TYPES[0]))
 
 // A pending key action, applied from the tick path so no callback blocks.
 static bool s_action_pending;
@@ -84,6 +103,35 @@ static lv_obj_t *make_screen(verse_page_t page, const char *title)
     lv_obj_set_style_text_font(s_label[page], &lv_font_passport_cjk_16, 0);
     lv_obj_set_style_text_color(s_label[page], lv_color_hex(UI_INK), 0);
     return s_screen[page];
+}
+
+static void make_link_screen(void)
+{
+    s_screen_link = ui_pixel_screen_create("RESULT");
+    lv_obj_t *panel = ui_pixel_panel_create(s_screen_link, 12, 54, 216, 208, UI_PAPER);
+    s_label_link = lv_label_create(panel);
+    lv_obj_set_pos(s_label_link, 10, 8);
+    lv_obj_set_width(s_label_link, 196);
+    lv_label_set_long_mode(s_label_link, LV_LABEL_LONG_WRAP);
+    lv_obj_set_style_text_font(s_label_link, &lv_font_passport_cjk_16, 0);
+    lv_obj_set_style_text_color(s_label_link, lv_color_hex(UI_INK), 0);
+}
+
+static void refresh_link_display(const dl_display_t *display)
+{
+    char buf[512];
+    int n = snprintf(buf, sizeof(buf), "%s\n\n", display->headline);
+    if (n < 0) return;
+    for (uint8_t i = 0; i < display->line_count; i++) {
+        const int wrote = snprintf(buf + n, sizeof(buf) - (size_t)n,
+                                   "%s\n", display->lines[i]);
+        if (wrote < 0 || (size_t)n + (size_t)wrote >= sizeof(buf)) return;
+        n += wrote;
+    }
+    snprintf(buf + n, sizeof(buf) - (size_t)n,
+             "\nSTATUS %s\nTTL   %us",
+             display->status, (unsigned)display->ttl_s);
+    lv_label_set_text(s_label_link, buf);
 }
 
 static void refresh_entry(void)
@@ -162,7 +210,9 @@ static void refresh_scroll(void)
 static void refresh_settings(void)
 {
     char buf[256];
-    const size_t n = verse_text_settings(buf, sizeof(buf), false);
+    const size_t n = verse_text_settings(buf, sizeof(buf), s_settings_cursor,
+                                          false, s_volume, s_screen_off_s,
+                                          s_sync_confirm);
     if (n == 0u) return;
     lv_label_set_text(s_label[VERSE_PAGE_SETTINGS], buf);
 }
@@ -204,6 +254,7 @@ static void start_new_life(void)
              s_dynasty, s_family, s_talent);
     s_cursor = 0u;
     s_result_option = 0u;
+    s_has_active_life = true;
     ESP_LOGI(TAG, "new life seed=%u dynasty=%u family=%u talent=%u",
              (unsigned)s_state.seed, (unsigned)s_dynasty,
              (unsigned)s_family, (unsigned)s_talent);
@@ -241,6 +292,12 @@ esp_err_t verse_app_start(void)
 {
     memset(&s_state, 0, sizeof(s_state));
     memset(&s_archive, 0, sizeof(s_archive));
+    s_has_active_life = false;
+    s_mbti_index = 0u;
+    s_settings_cursor = 0u;
+    s_sync_confirm = false;
+    s_backlight_on = true;
+    s_last_input_us = esp_timer_get_time();
 
     // Reuse the A1 identity store for the device short ID so the badge keeps
     // one identity across plays.
@@ -262,6 +319,7 @@ esp_err_t verse_app_start(void)
     make_screen(VERSE_PAGE_ENDING, "ENDING");
     make_screen(VERSE_PAGE_SCROLL, "SCROLL");
     make_screen(VERSE_PAGE_SETTINGS, "SETTINGS");
+    make_link_screen();
 
     // The jobfair entry card stays the mandatory first screen.
     show_page(VERSE_PAGE_ENTRY);
@@ -294,6 +352,29 @@ esp_err_t verse_app_start(void)
 
 void verse_app_tick(void)
 {
+    dl_display_t display;
+    const bool valid = passport_link_display_copy(&display);
+    if (valid) {
+        refresh_link_display(&display);
+        if (!s_link_visible) {
+            s_page_before_link = s_page;
+            lv_screen_load(s_screen_link);
+            s_link_visible = true;
+            ESP_LOGI(TAG, "link display show: %s", display.headline);
+        }
+    } else if (s_link_visible) {
+        s_link_visible = false;
+        show_page(s_page_before_link);
+        ESP_LOGI(TAG, "link display hide");
+    }
+
+    if (s_backlight_on && s_screen_off_s > 0u) {
+        const int64_t now = esp_timer_get_time();
+        if (now - s_last_input_us >= (int64_t)s_screen_off_s * 1000000LL) {
+            bsp_display_backlight(0);
+            s_backlight_on = false;
+        }
+    }
     if (!s_action_pending) {
         return;
     }
@@ -318,6 +399,7 @@ static void handle_cover_ok(void)
             break;
         case VERSE_MENU_CONTINUE:
             // Resume is only offered when a life is already running.
+            if (!s_has_active_life) break;
             show_page(VERSE_PAGE_VERSE);
             break;
         case VERSE_MENU_SCROLL:
@@ -325,6 +407,8 @@ static void handle_cover_ok(void)
             show_page(VERSE_PAGE_SCROLL);
             break;
         case VERSE_MENU_SETTINGS:
+            s_settings_cursor = 0u;
+            s_sync_confirm = false;
             show_page(VERSE_PAGE_SETTINGS);
             break;
         default:
@@ -384,6 +468,7 @@ static void handle_result_ok(void)
     const bool ended = vl_advance(&s_state);
     if (ended) {
         archive_finished_life();
+        s_has_active_life = false;
         show_page(VERSE_PAGE_ENDING);
         return;
     }
@@ -394,7 +479,21 @@ static void handle_result_ok(void)
 void verse_app_on_key(bsp_btn_t btn, bsp_btn_ev_t ev)
 {
     if (ev != BSP_BTN_CLICK && ev != BSP_BTN_LONG) return;
+    const int64_t now = esp_timer_get_time();
+    if (!s_backlight_on) {
+        // The first key only wakes the screen; it must not change the page.
+        bsp_display_backlight(100);
+        s_backlight_on = true;
+        s_last_input_us = now;
+        return;
+    }
+    s_last_input_us = now;
     if (!bsp_lvgl_lock(250)) return;
+
+    if (s_link_visible) {
+        bsp_lvgl_unlock();
+        return;
+    }
 
     if (ev == BSP_BTN_LONG && btn == BSP_BTN_OK) {
         // Long OK always returns to the entry card.
@@ -411,14 +510,41 @@ void verse_app_on_key(bsp_btn_t btn, bsp_btn_ev_t ev)
         const int step = (btn == BSP_BTN_UP) ? -1 : 1;
         switch (s_page) {
             case VERSE_PAGE_COVER: {
-                const int next = ((int)s_cursor + step + VERSE_MENU_COUNT)
-                                 % VERSE_MENU_COUNT;
+                int next = (int)s_cursor;
+                for (unsigned guard = 0u; guard < VERSE_MENU_COUNT; guard++) {
+                    next = (next + step + VERSE_MENU_COUNT) % VERSE_MENU_COUNT;
+                    if (s_has_active_life || next != (int)VERSE_MENU_CONTINUE) {
+                        break;
+                    }
+                }
                 s_cursor = (unsigned)next;
                 break;
             }
             case VERSE_PAGE_PROLOGUE: {
-                const int next = ((int)s_cursor + step + 4) % 4;
-                s_cursor = (unsigned)next;
+                if (s_cursor == 0u) {
+                    s_dynasty = (uint8_t)((s_dynasty + verse_text_dynasty_count()
+                                           + step) % verse_text_dynasty_count());
+                } else if (s_cursor == 1u) {
+                    s_family = (uint8_t)((s_family + verse_text_family_count()
+                                          + step) % verse_text_family_count());
+                } else if (s_cursor == 2u) {
+                    s_talent = (uint8_t)((s_talent + verse_text_talent_count()
+                                          + step) % verse_text_talent_count());
+                } else {
+                    s_mbti_index = (unsigned)(((int)s_mbti_index + step
+                                                  + (int)MBTI_TYPE_COUNT)
+                                                 % (int)MBTI_TYPE_COUNT);
+                    snprintf(s_mbti, sizeof(s_mbti), "%s",
+                             MBTI_TYPES[s_mbti_index]);
+                }
+                break;
+            }
+            case VERSE_PAGE_SETTINGS: {
+                s_sync_confirm = false;
+                s_settings_cursor =
+                    (unsigned)(((int)s_settings_cursor + step
+                                + (int)VERSE_SETTING_COUNT)
+                               % (int)VERSE_SETTING_COUNT);
                 break;
             }
             case VERSE_PAGE_VERSE: {
@@ -470,7 +596,36 @@ void verse_app_on_key(bsp_btn_t btn, bsp_btn_ev_t ev)
                 show_page(VERSE_PAGE_COVER);
                 break;
             case VERSE_PAGE_SETTINGS:
-                show_page(VERSE_PAGE_COVER);
+                if (s_settings_cursor == (unsigned)VERSE_SETTING_SYNC) {
+                    if (!s_sync_confirm) {
+                        s_sync_confirm = true;
+                    } else {
+                        s_sync_confirm = false;
+                        ESP_LOGI(TAG, "sync requested while offline: "
+                                      "keeping the offline verse set");
+                    }
+                } else if (s_settings_cursor ==
+                           (unsigned)VERSE_SETTING_VOLUME) {
+                    if (s_volume == 100u) {
+                        s_volume = 80u;
+                    } else if (s_volume == 80u) {
+                        s_volume = 50u;
+                    } else if (s_volume == 50u) {
+                        s_volume = 20u;
+                    } else {
+                        s_volume = 100u;
+                    }
+                    bsp_audio_set_volume((uint8_t)s_volume);
+                } else {
+                    if (s_screen_off_s == 60u) {
+                        s_screen_off_s = 30u;
+                    } else if (s_screen_off_s == 30u) {
+                        s_screen_off_s = 0u;
+                    } else {
+                        s_screen_off_s = 60u;
+                    }
+                }
+                refresh_page();
                 break;
             default:
                 break;
