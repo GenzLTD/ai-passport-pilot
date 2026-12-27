@@ -30,6 +30,7 @@
 - 所有改动必须经由 pull request 进入 `master`，直接 push 会被拒绝（`GH013`）。
 - PR 需要一名有写权限的成员给出 approving review。PR 作者不能 approve 自己的 PR，`--admin` 也无法绕过。
 - `Repository and host checks` 与 `ESP-IDF 5.5.3 firmware` 两项检查必须通过才能合并。`strict_required_status_checks_policy` 未开启，因此 PR 不需要 rebase 到最新 `master`。
+- `ESP-IDF 5.5.3 firmware` 在每个 PR 上都会运行，包括只改文档的 PR。该工作流的 `pull_request` 触发条件没有路径过滤，检查必然上报 —— 从不运行的检查永远无法满足 required check，PR 会永久卡在 blocked 状态。
 - 对 `master` 的 force-push 与分支删除会被拒绝。
 - 没有任何主体可以绕过该 ruleset，仓库管理员也不行 —— 不存在可回退的 bypass 名单。
 
