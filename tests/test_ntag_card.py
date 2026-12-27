@@ -43,12 +43,12 @@ class NdefFormatTest(unittest.TestCase):
     def test_payload_matches_the_firmware(self):
         with tempfile.TemporaryDirectory() as tmp:
             workdir = Path(tmp)
-            payload = nc.build_ndef("https://api.szbaolent.com", "defc", workdir)
+            payload = nc.build_ndef("https://api.szbolent.com", "defc", workdir)
             # The firmware prints the same bytes; see the C module
             # components/passport_card/src/passport_card.c.
             self.assertEqual(
                 payload.hex(),
-                "d1012055046170692e737a62616f6c656e742e636f6d3f"
+                "d1011f55046170692e737a626f6c656e742e636f6d3f"
                 "73686f72745f69643d64656663",
             )
 
@@ -56,7 +56,7 @@ class NdefFormatTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             workdir = Path(tmp)
             for url, short_id in (
-                ("https://api.szbaolent.com", "defc"),
+                ("https://api.szbolent.com", "defc"),
                 ("http://example.test", "ABCD1234"),
                 ("https://example.test/path", "a1b2"),
             ):
@@ -93,19 +93,19 @@ class FieldGuardTest(unittest.TestCase):
     """Only the two allowed fields may reach the tag."""
 
     def test_allowed_fields_pass(self):
-        nc._check_fields("https://api.szbaolent.com", "defc")
+        nc._check_fields("https://api.szbolent.com", "defc")
 
     def test_forbidden_inputs_are_refused(self):
         cases = [
             ("", "defc"),
-            ("https://api.szbaolent.com", ""),
-            ("https://api.szbaolent.com", "ab"),
-            ("https://api.szbaolent.com", "a" * 33),
-            ("https://api.szbaolent.com", "de fc"),
-            ("https://api.szbaolent.com", "de-fc"),
-            ("ftp://api.szbaolent.com", "defc"),
-            ("api.szbaolent.com", "defc"),
-            ("https://api.szbaolent.com/x y", "defc"),
+            ("https://api.szbolent.com", ""),
+            ("https://api.szbolent.com", "ab"),
+            ("https://api.szbolent.com", "a" * 33),
+            ("https://api.szbolent.com", "de fc"),
+            ("https://api.szbolent.com", "de-fc"),
+            ("ftp://api.szbolent.com", "defc"),
+            ("api.szbolent.com", "defc"),
+            ("https://api.szbolent.com/x y", "defc"),
         ]
         for url, short_id in cases:
             with self.assertRaises(nc.CardError):
@@ -115,7 +115,7 @@ class FieldGuardTest(unittest.TestCase):
 class ManifestTest(unittest.TestCase):
     """The manifest records what was written, and verify checks it."""
 
-    def _build(self, short_id="defc", url="https://api.szbaolent.com"):
+    def _build(self, short_id="defc", url="https://api.szbolent.com"):
         with tempfile.TemporaryDirectory() as tmp:
             return nc.build_manifest(url, short_id, Path(tmp))
 
@@ -133,7 +133,7 @@ class ManifestTest(unittest.TestCase):
             workdir = Path(tmp)
             out_dir = workdir / "card"
             manifest, payload = nc.build_manifest(
-                "https://api.szbaolent.com", "defc", workdir
+                "https://api.szbolent.com", "defc", workdir
             )
             (out_dir).mkdir()
             (out_dir / nc.NDEF_NAME).write_bytes(payload)
@@ -149,7 +149,7 @@ class ManifestTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             workdir = Path(tmp)
             manifest, payload = nc.build_manifest(
-                "https://api.szbaolent.com", "defc", workdir
+                "https://api.szbolent.com", "defc", workdir
             )
             manifest["fields"]["token"] = "secret"
             manifest_path = workdir / "manifest.json"
@@ -165,7 +165,7 @@ class ManifestTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             workdir = Path(tmp)
             manifest, payload = nc.build_manifest(
-                "https://api.szbaolent.com", "defc", workdir
+                "https://api.szbolent.com", "defc", workdir
             )
             manifest["ndef"]["sha256"] = "0" * 64
             manifest_path = workdir / "manifest.json"
@@ -181,7 +181,7 @@ class ManifestTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             workdir = Path(tmp)
             manifest, payload = nc.build_manifest(
-                "https://api.szbaolent.com", "defc", workdir
+                "https://api.szbolent.com", "defc", workdir
             )
             manifest["ndef"]["size"] = len(payload) + 1
             manifest_path = workdir / "manifest.json"
@@ -197,7 +197,7 @@ class ManifestTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             workdir = Path(tmp)
             manifest, payload = nc.build_manifest(
-                "https://api.szbaolent.com", "defc", workdir
+                "https://api.szbolent.com", "defc", workdir
             )
             manifest["version"] = 99
             manifest_path = workdir / "manifest.json"

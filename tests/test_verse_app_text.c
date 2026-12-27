@@ -14,11 +14,11 @@ static void test_entry(void)
 {
     char buf[256];
     const size_t n = verse_text_entry(buf, sizeof(buf), "ABCD1234",
-                                      "https://api.szbaolent.com/jobfair/entry");
+                                      "https://api.szbolent.com/jobfair/entry");
     assert(n > 0u);
     assert(strstr(buf, "入场卡") != NULL);
     assert(strstr(buf, "ABCD1234") != NULL);
-    assert(strstr(buf, "https://api.szbaolent.com/jobfair/entry") != NULL);
+    assert(strstr(buf, "https://api.szbolent.com/jobfair/entry") != NULL);
     assert(strstr(buf, "OK 继续") != NULL);
     assert(strstr(buf, "上滑换玩法") == NULL);
 

@@ -38,7 +38,7 @@ helper 缓存在系统临时目录，键是 helper 与卡片模块的源码时�
 {
   "version": 1,
   "fields": {
-    "entry_url": "https://api.szbaolent.com",
+    "entry_url": "https://api.szbolent.com",
     "short_id": "defc"
   },
   "ndef": {
