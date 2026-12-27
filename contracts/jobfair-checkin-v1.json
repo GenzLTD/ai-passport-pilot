@@ -1,8 +1,8 @@
 {
   "contract": "jobfair-checkin-v1",
-  "status": "implemented_deployed_pending_legal_review",
-  "legal_review": "required",
-  "updated": "2026-12-25",
+  "status": "implemented_deployed",
+  "legal_review": "removed_by_owner_decision",
+  "updated": "2026-12-27",
   "scene": "docs/scenes/jobfair-passport.md",
   "scene_zh_CN": "docs/scenes/jobfair-passport.zh_CN.md",
   "notes": [
@@ -11,7 +11,8 @@
     "ai-passport-pilot firmware 5a1e917 (2026-12-25) boots into ENTRY showing entry_url + NVS short_id and adds components/passport_card (pure C NDEF URI build/parse accepting only entry_url + short_id).",
     "NTAG213 is passive with no MCU write API; tag provisioning is done by issuer tooling, not the firmware.",
     "Static short_id is a lookup key, not an authentication credential; it cannot resist tag cloning (NTAG 424 DNA would be a later layer).",
-    "Legal review for account, consent, entrance notice and aggregate fields remains required before real-device use."
+    "The legal review gate for account, consent, entrance notice and aggregate fields was removed by the owner decision on 2026-12-27; the tracked issue #8 was closed the same day.",
+    "The remaining real-device prerequisite is the product confirmation of the final entry URL; the firmware takes it as the build-time override PASSPORT_ENTRY_URL."
   ],
   "passport": {
     "role": "middle_access_card",

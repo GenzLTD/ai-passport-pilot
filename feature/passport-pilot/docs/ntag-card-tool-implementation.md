@@ -14,7 +14,7 @@ This document records how the issue #8 decision landed in code, and what remains
 
 | # | Decision | Where it lives |
 |---|----------|----------------|
-| 1 | Naming a technical owner is what the jobfair scene needs before it can close; the legal review of the entry URL and the consent wording remains the release blocker | `tools/ntag_card.py`; the open legal item is unchanged in `ntag-writing-spec.md` §4 |
+| 1 | Naming a technical owner is what the jobfair scene needs before it can close; the final entry URL and the consent wording remain product items | `tools/ntag_card.py`; the open entry-URL item is in `ntag-writing-spec.md` §4 |
 | 2 | Follow the `ancient-life` release discipline: a manifest records what was written, with a size and a digest | `tools/ntag_card.py` writes `manifest.json` with `fields`, `ndef.size` and `ndef.sha256` |
 | 3 | No code, image or font is copied from the reference project, because that project carries no LICENSE | The tool is written from scratch; only the manifest *shape* is referenced |
 
@@ -95,7 +95,7 @@ The suite runs inside `tools/validate.sh --static`.
 ## 6. Open items
 
 - **The write-back read step is a procedure, not code.** The tool verifies a manifest against a payload file; the operator still has to read the tag back into that file. A reader helper for the common NFC writers would remove that manual step.
-- **The legal review is still open.** The final entry URL and the consent wording are release blockers and are not affected by this tool.
+- **The legal review gate was removed on 2026-12-27**, by owner decision; the tracked issue #8 was closed the same day. The final entry URL and the consent wording remain product items and are not affected by this tool.
 - **The batch layout is a convention.** One manifest per card, named by short ID, kept with the shipment record. A directory layout convention would be more explicit.
 - **Device tests are pending.** No card has been written and read back on hardware through this tool.
 
@@ -104,5 +104,6 @@ The suite runs inside `tools/validate.sh --static`.
 | Version | Date | Change |
 |---------|------|--------|
 | v0.1.0 | 2026-12-26 | Implementation notes: decision mapping, the single-implementation rule, the manifest shape, commands, host verification, open items |
+| v0.2.0 | 2026-12-27 | The legal review gate was removed by owner decision; the final entry URL and the consent wording are recorded as product items |
 
-*Last updated: 2026-12-26 · branch `feat/ntag-card-tool`*
+*Last updated: 2026-12-27 · `master`*

@@ -66,9 +66,10 @@ real-device base) and allows build-time override:
 -DPASSPORT_ENTRY_URL="https://<final-entry-path>"
 ```
 
-**Open item:** product / legal must confirm the final entry URL before real-device
-provisioning. Legal review for account, consent, entrance notice and aggregate
-fields remains `required`.
+**Open item:** product must confirm the final entry URL before real-device
+provisioning. The legal review gate for account, consent, entrance notice and
+aggregate fields was removed by the owner decision on 2026-12-27; the tracked
+issue #8 was closed the same day.
 
 ## 5. Writing tool and manifest
 

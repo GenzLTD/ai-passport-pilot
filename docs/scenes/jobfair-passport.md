@@ -2,11 +2,11 @@
 
 # Jobfair passport scene
 
-Current state of the secondary-development contract (updated 2026-12-21). This branch does not change firmware behavior and does not authorize flashing.
+Current state of the secondary-development contract (updated 2026-12-27). This branch does not change firmware behavior and does not authorize flashing.
 
 Source scene writeup: project store `docs/jobfair-passport-scene.md`. Wire contract: [`contracts/jobfair-checkin-v1.json`](../../contracts/jobfair-checkin-v1.json).
 
-**Legal review is still required** before any real-device use of account, consent, entrance notice, or aggregate profile fields.
+The legal review gate for account, consent, entrance notice, and aggregate profile fields was removed by the owner decision on 2026-12-27; issue #8 was closed the same day. The remaining real-device prerequisite is the product confirmation of the final entry URL.
 
 ## What this scene is
 
@@ -99,7 +99,6 @@ After consent and the entrance notice, the terminal may send authorized aggregat
 
 - Deploy the merged looma build to 106 (the key blocker right now).
 - Remove MOCK in firmware: replace the hardcoded `PASSPORT-defc` with a real readable short ID, show short ID + entry URL on screen, and write only `entry_url` and `short_id` to NTAG213.
-- Move the contract out of proposed status and pass legal review (account, consent, entrance notice, aggregate fields).
 - Align the terminal's `JWT_SECRET` with the 106 production value (if a second login is to be avoided).
 
 ## Out of scope for this documentation update
