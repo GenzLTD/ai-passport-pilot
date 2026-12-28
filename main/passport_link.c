@@ -361,6 +361,15 @@ static void host_task(void *param)
 
 esp_err_t passport_link_start(const char *short_id)
 {
+#ifdef PASSPORT_NO_BLE
+    /* 「牌局期间关闭 BLE」实验变体：完全不启动 NimBLE，把射频与堆都留给
+     * Wi-Fi / ESP-NOW。只在实验构建里生效（-DPASSPORT_NO_BLE=ON）。
+     * 注意：BLE 协议栈的静态占用仍在镜像里，这里省掉的是它的运行期开销。 */
+    (void)short_id;
+    ESP_LOGW(TAG, "PASSPORT_NO_BLE build: BLE link layer is disabled");
+    return ESP_OK;
+#endif
+
     if (s_started) {
         return ESP_OK;
     }
@@ -447,6 +456,11 @@ esp_err_t passport_link_start(const char *short_id)
 dl_state_t passport_link_state(void)
 {
     return s_session.state;
+}
+
+bool passport_link_connected(void)
+{
+    return s_conn_handle != BLE_HS_CONN_HANDLE_NONE;
 }
 
 bool passport_link_display_valid(void)

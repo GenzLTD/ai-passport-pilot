@@ -107,7 +107,15 @@ enforce against it.
 Two rules, because the badge has neither RAM nor a second radio.
 
 - The badge's Wi-Fi station mode and its NimBLE stack are to be treated as
-  mutually exclusive at run time, not as two concurrent subsystems.
+  mutually exclusive at run time, not as two concurrent subsystems. This is
+  measured, not assumed: with NimBLE running and a link up, the badge has
+  37,172 bytes of free heap, and the ESP32-C3 Wi-Fi driver needs about
+  39,336 bytes plus 16,000 bytes of receive buffers before it can carry a
+  packet. `esp_wifi_init()` fails with `ESP_ERR_NO_MEM`, so the Wi-Fi stack
+  never starts and the question of the two radios interfering is never
+  reached. With BLE closed, Wi-Fi and ESP-NOW together cost 42,932 bytes and
+  the badge keeps 99,156 bytes free. The measurements are in
+  `ble-link-measurement.md` section 7.
 - The badge parses only the display shape. A board that widens the shape to
   save itself some work has moved cost onto the device that cannot afford it.
 
@@ -295,6 +303,22 @@ never impersonate a live echo from 106.
   board disconnects before the companion connects — not a second slot. That
   order is measured to work: six rounds of release-then-acquire completed
   12 out of 12. The measurements are in `ble-link-measurement.md`.
+- **The badge cannot carry ESP-NOW and NimBLE at the same time.** Measured on
+  hardware, the two radio stacks do not fit together on the C3, and the
+  binding constraint is memory rather than interference. NimBLE takes about
+  105 KB of the badge's heap (roughly 25 KB static, the rest at run time);
+  the ESP32-C3 Wi-Fi driver takes 38,944 bytes of DRAM before it sends
+  anything and about 39,336 bytes at run time. With a BLE link up there is
+  not enough left, and `esp_wifi_init()` returns `ESP_ERR_NO_MEM`. The
+  contract line in section 2.3 is therefore a measurement. The two options
+  the card-play decision named are both open: closing BLE during the game
+  works with room to spare (Wi-Fi plus ESP-NOW costs 42,932 bytes, 99,156
+  bytes stay free, and 301 of 301 packets were delivered over a minute of
+  traffic), and letting the M5 carry both ends keeps the companion link
+  alive during the game. A third option is worth naming: the badge does not
+  have to choose for the whole product, because the measurement shows it can
+  carry either radio, just not both at once. The measurements are in
+  `ble-link-measurement.md` section 7.
 - **The keepalive is part of the contract, not an implementation detail.**
   The badge sends `ping` every 10 s and drops the link after three
   consecutive unanswered pings. A companion that does not answer loses the

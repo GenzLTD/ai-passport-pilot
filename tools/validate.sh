@@ -215,6 +215,15 @@ run_static_checks() {
             -o "${test_dir}/test_board_link_sim"
         "${test_dir}/test_board_link_sim"
     fi
+    # 共存预算判定：纯 C，无 IDF 依赖。测的是「Wi-Fi + ESP-NOW 与 NimBLE 同跑」
+    # 还剩多少堆、能不能下结论。
+    if [[ -f components/coex_probe/src/coex_probe_logic.c ]]; then
+        "${CC:-cc}" -std=c11 -Wall -Wextra -Werror \
+            -Icomponents/coex_probe/include \
+            tests/test_coex_probe.c components/coex_probe/src/coex_probe_logic.c \
+            -o "${test_dir}/test_coex_probe"
+        "${test_dir}/test_coex_probe"
+    fi
     "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -Icomponents/bsp/src \
         tests/test_bsp_display_rounding.c components/bsp/src/bsp_display_rounding.c \
         -o "${test_dir}/test_bsp_display_rounding"
@@ -273,6 +282,7 @@ run_static_checks() {
     PYTHONDONTWRITEBYTECODE=1 python3 tests/test_archive_firmware.py
     PYTHONDONTWRITEBYTECODE=1 python3 tests/test_install_passport_skills.py
     PYTHONDONTWRITEBYTECODE=1 python3 tests/test_ble_link_probe.py
+    PYTHONDONTWRITEBYTECODE=1 python3 tests/test_coex_probe_host.py
     rm -rf "${test_dir}"
     echo "Host tests: PASS"
     if [[ "${demo_present}" != 1 ]]; then
