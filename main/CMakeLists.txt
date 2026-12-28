@@ -18,7 +18,8 @@ endif()
 # 符号引用 ESP-NOW / Wi-Fi，产品镜像因此不受影响。
 set(PASSPORT_MAIN_REQUIRES
     bsp consensus identity_store passport_card stance verse_life verse_archive
-    esp_timer nvs_flash device_link bt device_cred coex_probe)
+    esp_timer nvs_flash device_link bt device_cred coex_probe
+    esp_driver_usb_serial_jtag)
 
 idf_component_register(
     SRCS "main.c"

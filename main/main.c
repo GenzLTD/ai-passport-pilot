@@ -5,13 +5,17 @@
 #include "bsp_button.h"
 #include "bsp_pins.h"
 #include "identity_persistence.h"
+#include "identity_store.h"
 #include "verse_app.h"
 #include "verse_persistence.h"
 #include "device_cred.h"
 #include "key_guard.h"
 #include "lvgl.h"
+#include "driver/usb_serial_jtag.h"
+#include "driver/usb_serial_jtag_vfs.h"
 #include "esp_log.h"
 #include "esp_sleep.h"
+#include "esp_system.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
@@ -21,6 +25,8 @@
 #include "coex_probe_platform.h"
 #include "passport_link.h"
 #endif
+#include <stdio.h>
+#include <string.h>
 
 static const char *TAG = "app";
 
@@ -60,6 +66,88 @@ static void link_ui_task(void *arg) {
     }
 }
 
+static void provision_handle_line(char *line) {
+    if (strcmp(line, "getid") == 0) {
+        identity_store_record_t record;
+        const esp_err_t err = identity_persistence_load(&record);
+        if (err == ESP_OK) {
+            printf("short_id=%s\n", record.short_id);
+        } else if (err == ESP_ERR_NOT_FOUND) {
+            printf("short_id=<unset>\n");
+        } else {
+            printf("short_id read failed err=%d\n", (int)err);
+        }
+        return;
+    }
+    if (strncmp(line, "setid ", 6) == 0) {
+        const char *id = line + 6;
+        while (*id == ' ') id++;
+        if (!identity_store_short_id_valid(id)) {
+            printf("ERROR invalid short_id (4-32 ASCII alnum required)\n");
+            return;
+        }
+        identity_store_record_t record;
+        uint32_t value_mask = 0u;
+        uint32_t interest_mask = 0u;
+        if (identity_persistence_load(&record) == ESP_OK) {
+            value_mask = record.value_mask;
+            interest_mask = record.interest_mask;
+        }
+        const esp_err_t err = identity_persistence_request_save(
+            id, value_mask, interest_mask);
+        if (err != ESP_OK) {
+            printf("ERROR save failed err=%d\n", (int)err);
+            return;
+        }
+        printf("OK short_id=%s saving, rebooting...\n", id);
+        vTaskDelay(pdMS_TO_TICKS(1200));
+        esp_restart();
+        return;
+    }
+    if (strcmp(line, "help") == 0) {
+        printf("commands: setid <4-32 alnum> | getid | help\n");
+        return;
+    }
+    if (line[0] != '\0') {
+        printf("unknown command; try: help\n");
+    }
+}
+
+static void provision_serial_task(void *arg) {
+    (void)arg;
+    char line[80];
+    size_t len = 0;
+    for (;;) {
+        uint8_t byte = 0;
+        const int got = usb_serial_jtag_read_bytes(
+            &byte, 1, pdMS_TO_TICKS(200));
+        if (got <= 0) continue;
+        if (byte == '\r') continue;
+        if (byte == '\n') {
+            line[len] = '\0';
+            provision_handle_line(line);
+            len = 0;
+            continue;
+        }
+        if (len < sizeof(line) - 1u) {
+            line[len++] = (char)byte;
+        } else {
+            len = 0;
+            printf("ERROR line too long\n");
+        }
+    }
+}
+
+static void provision_serial_start(void) {
+    usb_serial_jtag_driver_config_t config = USB_SERIAL_JTAG_DRIVER_CONFIG_DEFAULT();
+    config.rx_buffer_size = 512;
+    config.tx_buffer_size = 512;
+    if (usb_serial_jtag_driver_install(&config) == ESP_OK) {
+        usb_serial_jtag_vfs_use_driver();
+    }
+    xTaskCreate(provision_serial_task, "provision_cli", 4096, NULL, 3, NULL);
+}
+
 static esp_err_t input_dispatch_init(void) {
     s_input_queue = xQueueCreate(INPUT_QUEUE_DEPTH, sizeof(input_event_t));
     if (!s_input_queue) return ESP_ERR_NO_MEM;
@@ -95,6 +183,7 @@ void app_main(void) {
         ESP_LOGE(TAG, "身份持久化初始化失败: %s", esp_err_to_name(err));
         return;
     }
+    provision_serial_start();
 
     err = verse_persistence_init();
     if (err != ESP_OK) {
