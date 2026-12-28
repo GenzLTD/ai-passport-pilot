@@ -215,6 +215,7 @@ provide reference material. Choose the entry that matches your task.
 | [Brand assets](/docs/brand/README.md) | Product visual references and [brand language](/docs/brand/brand-and-product.md) |
 | [Fork guide](/docs/fork-guide.md) · [Changelog](/docs/CHANGELOG.md) | Downstream workflows and release history |
 | [Jobfair passport scene](/docs/scenes/jobfair-passport.md) | Current jobfair access-card contract: SaaS check-in, visitor binding and revoke implemented; firmware still Layer-0, 106 deployment pending. |
+| [Badge BLE link measurement](/feature/passport-pilot/docs/ble-link-measurement.md) | Real-device record of the badge's companion link: one connection at a time, the handover order, and the keepalive obligation. |
 
 ---
 

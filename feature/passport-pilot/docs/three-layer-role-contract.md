@@ -2,12 +2,12 @@
   <a href="three-layer-role-contract.zh_CN.md">简体中文</a> · <strong>English</strong>
 </p>
 
-# Three-Layer Role Contract — wearable, gateway, companion v0.2.2
+# Three-Layer Role Contract — wearable, gateway, companion v0.2.3
 
 > **Status:** Draft · for member review
 > **Branch:** `feat/board-link`
 > **Review:** issue #12 — the role semantics below were taken there before this document was written
-> **Related:** `device-access-spec.md` defines the access path this contract sits on. `device-link-v1` is the shared wire contract; its normative text lives in the `ImartOS` repository (`docs/device-link-v1.md`). This repository carries the device side in `components/device_link`, the board link in `components/board_link`, and the shared test vectors in `tests/vectors/device-link-v1.vectors.json`.
+> **Related:** `device-access-spec.md` defines the access path this contract sits on. `device-link-v1` is the shared wire contract; its normative text lives in the `ImartOS` repository (`docs/device-link-v1.md`). This repository carries the device side in `components/device_link`, the board link in `components/board_link`, and the shared test vectors in `tests/vectors/device-link-v1.vectors.json`. `ble-link-measurement.md` records the hardware measurements behind section 9.
 
 ## 1. Why this document exists
 
@@ -136,9 +136,8 @@ Wi-Fi station plus local UDP is the preferred implementation, because it
 gives the hub a broadcast address and lets one board serve several badges
 without a separate connection per badge. BLE GATT is acceptable when the
 badge cannot be given a network association, and the cost of that choice is
-stated in section 9: BLE has no broadcast addressing, so the peer address in
-the link layer becomes a peer-key lookup, and the badge carries the L-A
-GATT server and the L-B peer role at the same time.
+stated in section 9: a GATT peer is addressed by a peer key rather than a
+network address, and the badge serves one connection at a time.
 
 ## 4. Permission matrix for `hello`
 
@@ -274,21 +273,32 @@ never impersonate a live echo from 106.
   Three networking questions have to be answered before the transport is
   fixed: who is the AP when the venue has no reliable router, how the PSK
   reaches the badge, and how many badges the hub really serves.
-- **If the board transport ends up being BLE GATT, two consequences follow.**
-  BLE has no broadcast addressing, so the peer address in the link layer
-  becomes a peer-key lookup instead of a network address. And the badge
-  carries the L-A GATT server and the L-B peer role at the same time, which
-  it has no RAM to spare for. Both are protocol-layer details and should be
-  settled before the transport is written, not after.
+- **If the board transport ends up being BLE GATT, one consequence follows.**
+  The link layer always unicasts to a peer address, so a GATT peer is
+  addressed by a peer key rather than a network address. That is a
+  protocol-layer detail and should be settled before the transport is
+  written, not after. It is not a RAM problem: the measured firmware keeps
+  20.9 KB of static data in 313.8 KB of DRAM and still has a 142.6 KB heap
+  arena, so the badge is not short of memory for this. The real cost of
+  BLE GATT here is the one-connection constraint measured above.
 - **The badge holds one BLE connection, and the code holds one handle.**
-  `CONFIG_BT_NIMBLE_MAX_CONNECTIONS` is 1 and `main/passport_link.c` keeps a
-  single global connection handle, so raising the limit alone buys nothing;
-  the handle has to become an array with a session per connection. This is
-  not a contention problem between two long-lived roles: the badge only
-  handles identity and short exchanges, so it releases the connection as
-  soon as the exchange finishes. What the platform layer has to guarantee is
-  the handover — the board disconnects before the companion connects — not a
-  second slot.
+  Measured on hardware, the badge is a one-connection-at-a-time endpoint by
+  construction, not by configuration. It stops advertising while a central is
+  connected, so a second central never discovers it; the link layer also
+  keeps a single global connection handle and a single session, so a second
+  connection would overwrite the first. Raising
+  `CONFIG_BT_NIMBLE_MAX_CONNECTIONS` from 1 to 2 changed nothing observable
+  — the limit was never the binding constraint. This is not a contention
+  problem between two long-lived roles: the badge only handles identity and
+  short exchanges, so it releases the connection as soon as the exchange
+  finishes. What the platform layer has to guarantee is the handover — the
+  board disconnects before the companion connects — not a second slot. That
+  order is measured to work: six rounds of release-then-acquire completed
+  12 out of 12. The measurements are in `ble-link-measurement.md`.
+- **The keepalive is part of the contract, not an implementation detail.**
+  The badge sends `ping` every 10 s and drops the link after three
+  consecutive unanswered pings. A companion that does not answer loses the
+  link at around 40 s. Any companion implementation has to answer pings.
 - **The v1.2 device proof is still a draft.** The shape of the exchange is
   fixed in `device-access-spec.md`; the message names and byte layout land
   with device-link v1.2. The board link can carry the identity payload once
@@ -342,9 +352,10 @@ marker. A static answer is never presented as a live echo.
 
 | Version | Date | Change |
 |---------|------|--------|
+| v0.2.3 | 2026-12-27 | The BLE open items are replaced by hardware measurements: the badge stops advertising while a central is connected, so it is a one-connection endpoint by construction and raising the Kconfig limit buys nothing; the release-then-acquire handover is measured to work 12 out of 12; the keepalive is added as a contract obligation; the stale claim that the badge has no RAM to spare is corrected against measured figures |
 | v0.2.2 | 2026-12-27 | One BLE open item is added after a code-level review: the badge holds one BLE connection, and the code holds one handle, so raising the Kconfig limit alone buys nothing. It is framed as a handover the platform layer has to guarantee, not as slot contention between two long-lived roles |
 | v0.2.1 | 2026-12-26 | L-B is fixed as a logical link, not a wire: the board transport may be Wi-Fi station plus local UDP (preferred) or BLE GATT, and the three networking questions plus the BLE consequences are recorded as open items |
 | v0.2.0 | 2026-12-26 | The AI capability ladder and the board as the AI carrier, measurable participation metrics, the badge's resource floor, the delivery order: unify the protocol first, then close the smallest real loop |
 | v0.1.0 | 2026-12-26 | First draft: the three tiers, the link inventory, the `hello` and `result_show` permission matrices, the board link message set and reliability rules, the boundary prohibitions, the degradation markers, open items |
 
-*Last updated: 2026-12-27 · branch `docs/relax-board-link-transport`*
+*Last updated: 2026-12-27 · branch `docs/ble-link-measurement`*

@@ -209,6 +209,7 @@ LICENSE                  仓库许可证
 | [品牌素材](/docs/brand/README.zh_CN.md) | 产品视觉参考与[品牌说明](/docs/brand/brand-and-product.zh_CN.md) |
 | [Fork 指南](/docs/fork-guide.zh_CN.md) · [更新记录](/docs/CHANGELOG.zh_CN.md) | 下游工作流与版本历史 |
 | [招聘会护照场景](/docs/scenes/jobfair-passport.zh_CN.md) | 招聘会出入卡契约现状：SaaS 签到、访客绑定与撤销已实现；固件仍是 Layer-0，106 部署待办。 |
+| [牌机 BLE 链路实测](/feature/passport-pilot/docs/ble-link-measurement.zh_CN.md) | 牌机伴侣链路的真机记录：一次只接一条连接、交接顺序，以及保活义务。 |
 
 ---
 
