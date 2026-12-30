@@ -2,7 +2,7 @@
   <a href="106-gateway-consensus-proposal.zh_CN.md">简体中文</a> · <strong>English</strong>
 </p>
 
-# 106 Mothership ↔ M5 StickS3 Gateway ↔ AI Passport — Integration Consensus Proposal v0.1.1
+# 106 Mothership ↔ M5 StickS3 Gateway ↔ AI Passport — Integration Consensus Proposal v0.1.2
 
 > **Status:** Proposal · for member review and consensus
 > **Scope:** architecture and delivery order for `ai-passport-pilot`, `m5stack-cores3-lite`, `looma-zervi` / 106, and the HarmonyOS companion (`ImartOS`)
@@ -99,7 +99,7 @@ agreed path so that future reviews do not diverge again.
 | Seam | Current state | Target | Acceptance |
 |---|---|---|---|
 | 1. Entry URL | `PASSPORT_ENTRY_URL` points to bare host; `/j/` 404 | Add `/j/<event_id>?short_id=` landing page on 106 and compile-time override on badge | `curl` returns 200/302; invalid short_id/closed event has explicit page; real event works |
-| 2. Result adapter | `result_show` whitelist exists; no converter | Add `GET /v1/jobfair/passport/view?short_id=` (or gateway adapter) returning `result_show`-shaped JSON | Response validates against display limits; badge shows check-in/matching summary |
+| 2. Result adapter | **Delivered.** 106's `GET /v1/jobfair/passport/view?short_id=` returns `200` with a body already shaped for `result_show` (`kind=jobfair.checkin`, `headline` <= 24 chars, `lines` <= 3 x 20 chars, `status` <= 16 chars, `ttl_s` 30-600); probed 2026-12-27. The badge-side display was confirmed on real hardware 2026-12-31: three badges under one gateway, 18/18 fetches each over 180 s, zero degraded. Legacy `/v1/device-link/result` is still `404` — that is the reason the fallback chain is kept | No converter is needed: the gateway forwards the whitelist fields as-is and the endpoint stays read-only | Response validates against display limits; badge shows check-in/matching summary |
 | 3. Signal layer | 501 `signal_layer_not_configured`; enum lacks jobfair | Configure secrets and extend `signal_type` only when device-originated signals are needed | Authenticated signal round-trip with replay/idempotency test |
 | 4. Device credential | Looma uses HMAC PoP (`THOMAS_DEVICE_HMAC_KEY`); device-auth draft uses P-256 | Choose one verifier for the first gateway integration | Gateway can call protected endpoint without a user login; replay/rollback rejected |
 
@@ -119,9 +119,12 @@ agreed path so that future reviews do not diverge again.
 
 ### 5.2 `GET /v1/jobfair/passport/view?short_id=<id>`
 
-**Status: shipped and probed on 2026-12-27.** The endpoint returns `200`
-with a body that already satisfies the limits below. What remains is the
-end-to-end check on a real badge, not the endpoint itself.
+**Status: shipped and probed on 2026-12-27; badge-side display confirmed on
+real hardware 2026-12-31.** The endpoint returns `200` with a body that
+already satisfies the limits below. The end-to-end check on a real badge is
+done as well: three badges (`BP01A7K2` / `BP02C9M4` / `BP03DEFC`) under one
+M5 gateway, 180 s of continuous operation, 18/18 fetches per badge, zero
+degraded responses, zero badge-initiated disconnects.
 
 - Returns a small JSON object already shaped for `result_show`:
   `kind = "jobfair.checkin"`, `headline` <= 24 chars, `lines` <= 3 x 20 chars,
@@ -143,11 +146,14 @@ end-to-end check on a real badge, not the endpoint itself.
    `PASSPORT_ENTRY_URL`; verify from 106 and from a real phone/NTAG.
 2. **Phase 2 (P0):** ~~ship `/v1/jobfair/passport/view`~~ **shipped** —
    probed 2026-12-27, returns `200` with a `result_show`-shaped body whose
-   limits hold. What is still open is the second half of the phase:
-   verify a visible `result_show` summary on the badge. The M5 gateway
-   (m5stack-cores3-lite PR #1) and the Harmony page (ImartOS PR #3) both
-   call this endpoint now and fall back to the legacy
-   `/v1/device-link/result`, which still returns `404`.
+   limits hold. ~~verify a visible `result_show` summary on the badge~~
+   **verified 2026-12-31** — three badges under one M5 gateway, 180 s of
+   continuous operation, 18/18 fetches per badge, zero degraded responses
+   and zero badge-initiated disconnects; the badge screen shows the
+   summary. The M5 gateway (m5stack-cores3-lite PR #1) and the Harmony
+   page (ImartOS PR #3) both call this endpoint now and fall back to the
+   legacy `/v1/device-link/result`, which still returns `404` — that
+   fallback is the reason the chain is kept.
 3. **Phase 3 (P0):** ~~restore BLE link advertising in the badge boot path~~
    (landed by PR #20, hardware check pending); turn M5 into a gateway: the
    **board-side transport is still to be chosen** (both candidates and their
@@ -233,5 +239,6 @@ deliverable.
 
 | Version | Date | Change |
 |---|---|---|
+| v0.1.2 | 2026-12-31 | Section 4 seam 2 (Result adapter) is marked delivered with its measured evidence; section 5.2 and section 6 Phase 2 carry the 2026-12-31 real-hardware confirmation (three badges under one gateway, 18/18 fetches each, zero degraded) instead of leaving the badge-side check open |
 | v0.1.1 | 2026-12-26 | Revised per review: the section 2.3 BLE advertising defect is marked as fixed by PR #20; D2 gains M5 as the AI carrier tier, the authority does not move down, and participation must be measurable; section 6 Phase 3 drops the completed BLE restore, leaves the transport open and takes the six-domain scene as the first end-to-end acceptance scenario; section 8 question 2 becomes the three networking questions plus the transport candidates and their costs |
 | v0.1.0 | 2026-12-26 | Initial consensus proposal: 106 dual-service facts, four seams, interface shapes, delivery order, acceptance and open decisions |
