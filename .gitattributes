@@ -1,0 +1,9 @@
+# 向量副本必须与 ImartOS 权威版（docs/device-link-v1.vectors.json）字节一致 ——
+# 跨仓门禁 tools/check_device_link_contract.py 按 sha256 比对。
+#
+# 本仓原先没有 .gitattributes，而用户级 core.autocrlf=true，
+# 于是 Windows checkout 时把权威版的 LF 改写成 CRLF（5949 → 6083 字节），
+# 内容完全等价却 sha256 不等 ⇒ 门禁假红（FAIL vectors sha256: 85f946cc7ec6 != 88496b6f04a0）。
+#
+# 只钉向量副本目录，避免把仓里其他 json 的行尾一并改动。
+tests/vectors/*.json text eol=lf
