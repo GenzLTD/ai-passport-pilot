@@ -233,8 +233,13 @@ static const struct ble_gatt_svc_def s_gatt_svcs[] = {
 
 static void advertise(void)
 {
-    if (s_advertising) {
+    if (ble_gap_adv_active()) {
+        s_advertising = true;
         return;
+    }
+    if (s_advertising) {
+        ESP_LOGW(TAG, "advertising flag stale (adv inactive); restarting");
+        s_advertising = false;
     }
 
     struct ble_hs_adv_fields fields;
@@ -290,6 +295,7 @@ static void on_reset(int reason)
 {
     ESP_LOGW(TAG, "nimble reset reason=%d", reason);
     s_advertising = false;
+    s_conn_handle = BLE_HS_CONN_HANDLE_NONE;
 }
 
 static int gap_event(struct ble_gap_event *event, void *arg)
@@ -333,6 +339,31 @@ static int gap_event(struct ble_gap_event *event, void *arg)
 
 /* ------------------------------------------------------------------ 定时 */
 
+static uint32_t s_last_state_log_ms;
+
+/* BLE 连接/广播状态自愈：防止掉链或标志位残留后牌机不再广播。 */
+static void heal_link_state(void)
+{
+    if (s_conn_handle != BLE_HS_CONN_HANDLE_NONE) {
+        struct ble_gap_conn_desc desc;
+        if (ble_gap_conn_find(s_conn_handle, &desc) != 0) {
+            ESP_LOGW(TAG, "stale conn_handle=%u; treating as disconnected",
+                     (unsigned)s_conn_handle);
+            s_conn_handle = BLE_HS_CONN_HANDLE_NONE;
+            dl_framer_reset(&s_framer);
+            dl_session_on_disconnected(&s_session);
+            s_advertising = false;
+        }
+    }
+    if (s_conn_handle == BLE_HS_CONN_HANDLE_NONE && !ble_gap_adv_active()) {
+        if (s_advertising) {
+            ESP_LOGW(TAG, "advertising flag stale; restarting adv");
+        }
+        s_advertising = false;
+        advertise();
+    }
+}
+
 static void tick_cb(void *arg)
 {
     (void)arg;
@@ -347,6 +378,15 @@ static void tick_cb(void *arg)
         ESP_LOGW(TAG, "session requested disconnect");
         ble_gap_terminate(s_conn_handle, BLE_ERR_REM_USER_CONN_TERM);
         dl_session_clear_disconnect(&s_session);
+    }
+
+    heal_link_state();
+
+    if (s_last_state_log_ms == 0 || now - s_last_state_log_ms >= 10000u) {
+        s_last_state_log_ms = now;
+        ESP_LOGI(TAG, "link state conn=%u adv_flag=%d adv_active=%d",
+                 (unsigned)s_conn_handle, s_advertising ? 1 : 0,
+                 ble_gap_adv_active() ? 1 : 0);
     }
 }
 
